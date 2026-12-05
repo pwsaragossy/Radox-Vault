@@ -1,0 +1,26 @@
+$ npx ctg doctor   # 2026-12-05T23:10:04Z, first run, before any config
+ℹ Caatinga Doctor
+
+ℹ ✓ Node.js 26.14.0
+ℹ ✓ Stellar CLI 30.0.1 (1 warning)
+ℹ   ! STELLAR_CLI_UNTESTED_VERSION: Stellar CLI 30.0.1 is newer than the last-tested 28.0.0; proceeding without compatibility guarantees.
+ℹ ✓ @stellar/stellar-sdk 17.5.0 (1 warning)
+ℹ   ! STELLAR_SDK_UNTESTED_VERSION: @stellar/stellar-sdk 17.5.0 is newer than the last-tested 16.0.1; binding output may differ.
+ℹ ✓ rustc 1.99.1 (58cf8f9c3 2026-10-13)
+ℹ ✓ wasm32v1-none target installed
+ℹ ✓ Project dependencies installed
+ℹ ✗ caatinga.config.ts not found
+ℹ ✗ caatinga.artifacts.json not found or invalid
+ℹ ✓ network (skipped — no --network provided)
+ℹ ✓ source identity (skipped — no --source provided)
+
+ℹ Fix:
+ℹ Run this command from a Caatinga project root, or create a caatinga.config.ts file.
+ℹ Run npx ctg init, or restore a valid caatinga.artifacts.json file.
+
+⚠ Running @caatinga/cli 3.14.0, but the 'latest' npm tag is 3.14.1 — update with: npm install -g @caatinga/cli@latest
+
+ℹ Status: blocked
+ℹ Production checklist: docs/production-readiness.md
+ℹ Known networks: testnet, mainnet
+exit=1
