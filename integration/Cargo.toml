@@ -1,0 +1,11 @@
+[package]
+name = "lifecycle-integration"
+version = "1.0.0"
+edition = "2021"
+
+[dependencies]
+soroban-sdk = "25.3.0"
+
+[dev-dependencies]
+soroban-sdk = { version = "25.3.0", features = ["testutils"] }
+
