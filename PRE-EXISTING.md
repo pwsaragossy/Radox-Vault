@@ -29,7 +29,7 @@ listed below.
 
 | Commit | What changed | Why |
 |---|---|---|
-| (toolchain commit) | `rust-toolchain.toml` in each of the three, Rust 1.86 to 1.91.1 | `ctg doctor` requires Rust 1.91.1 or newer |
+| next commit | `rust-toolchain.toml` in each of the three, Rust 1.86.0 to 1.91.1 | one toolchain for all four contracts; 1.91 is the minimum Rust of current soroban-sdk releases. All 284 tests pass unchanged on 1.91.1 (`docs/imported-tests.txt`) |
 
 The source repository was published as read-only ("All rights reserved").
 In this repository the same code is released under Apache-2.0 by its owner.
