@@ -1,0 +1,640 @@
+#![cfg(test)]
+extern crate std;
+
+use soroban_sdk::testutils::{Address as _, Ledger, MockAuth, MockAuthInvoke};
+use soroban_sdk::{contract, contractimpl, token, vec, Address, Env, IntoVal, Vec};
+
+use crate::*;
+
+// ═══════════════════════════════════════════════════════
+//  Mocks for the three neighbours. They follow the real contracts' auth and
+//  transfer shape (payer/depositor require_auth, then usdc.transfer from
+//  them), which is what the vault's authorize_as_current_contract must cover.
+//  The real contracts run together in tests/lifecycle (integration crate).
+// ═══════════════════════════════════════════════════════
+
+#[contract]
+pub struct MockSale;
+
+#[contractimpl]
+impl MockSale {
+    pub fn set_raise(e: Env, mode: u32, state: u32, target: i128, raised: i128) {
+        e.storage().instance().set(&0u32, &(mode, state, target, raised));
+    }
+    pub fn get_raise(e: Env) -> (u32, u32, i128, i128) {
+        e.storage().instance().get(&0u32).unwrap_or((1, 0, 0, 0))
+    }
+}
+
+#[contract]
+pub struct MockDistributor;
+
+#[contractimpl]
+impl MockDistributor {
+    pub fn distribute(
+        e: Env,
+        payer: Address,
+        token: Address,
+        recipients: Vec<Address>,
+        amounts: Vec<i128>,
+        fee_recipient: Address,
+        fee_amount: i128,
+    ) {
+        payer.require_auth();
+        let c = token::Client::new(&e, &token);
+        for i in 0..recipients.len() {
+            let a = amounts.get(i).unwrap();
+            if a > 0 {
+                c.transfer(&payer, &recipients.get(i).unwrap(), &a);
+            }
+        }
+        if fee_amount > 0 {
+            c.transfer(&payer, &fee_recipient, &fee_amount);
+        }
+    }
+}
+
+#[contract]
+pub struct MockSettlement;
+
+#[contractimpl]
+impl MockSettlement {
+    pub fn set_usdc(e: Env, usdc: Address) {
+        e.storage().instance().set(&0u32, &usdc);
+    }
+    pub fn deposit(e: Env, depositor: Address, amount: i128) {
+        depositor.require_auth();
+        let u: Address = e.storage().instance().get(&0u32).unwrap();
+        token::Client::new(&e, &u).transfer(&depositor, &e.current_contract_address(), &amount);
+    }
+    pub fn get_balance(e: Env) -> i128 {
+        let u: Address = e.storage().instance().get(&0u32).unwrap();
+        token::Client::new(&e, &u).balance(&e.current_contract_address())
+    }
+    pub fn pay_out(e: Env, to: Address, amount: i128) {
+        let u: Address = e.storage().instance().get(&0u32).unwrap();
+        token::Client::new(&e, &u).transfer(&e.current_contract_address(), &to, &amount);
+    }
+}
+
+// ═══════════════════════════════════════════════════════
+//  Setup
+// ═══════════════════════════════════════════════════════
+
+const COUPON: i128 = 100;
+const PRINCIPAL: i128 = 1_000;
+const DUE0: u32 = 200;
+const DUE1: u32 = 300;
+const GRACE: u32 = 50;
+
+struct T<'a> {
+    e: Env,
+    vault: RepaymentVaultClient<'a>,
+    admin: Address,
+    trustee: Address,
+    borrower: Address,
+    inv1: Address,
+    inv2: Address,
+    treasury: Address,
+    usdc: token::Client<'a>,
+    usdc_admin: token::StellarAssetClient<'a>,
+    sale: MockSaleClient<'a>,
+    settlement: MockSettlementClient<'a>,
+}
+
+fn setup<'a>() -> T<'a> {
+    let e = Env::default();
+    e.mock_all_auths();
+    e.ledger().set_sequence_number(100);
+
+    let admin = Address::generate(&e);
+    let trustee = Address::generate(&e);
+    let borrower = Address::generate(&e);
+    let usdc_issuer = Address::generate(&e);
+    let sac = e.register_stellar_asset_contract_v2(usdc_issuer);
+    let usdc = token::Client::new(&e, &sac.address());
+    let usdc_admin = token::StellarAssetClient::new(&e, &sac.address());
+
+    let sale_id = e.register(MockSale, ());
+    let dist_id = e.register(MockDistributor, ());
+    let settle_id = e.register(MockSettlement, ());
+    let settlement = MockSettlementClient::new(&e, &settle_id);
+    settlement.set_usdc(&usdc.address);
+
+    let vault_id = e.register(RepaymentVault, (&admin, &sale_id, &dist_id, &settle_id));
+    let vault = RepaymentVaultClient::new(&e, &vault_id);
+    vault.configure(
+        &trustee,
+        &borrower,
+        &usdc.address,
+        &COUPON,
+        &vec![&e, DUE0, DUE1],
+        &GRACE,
+        &PRINCIPAL,
+    );
+
+    T {
+        inv1: Address::generate(&e),
+        inv2: Address::generate(&e),
+        treasury: Address::generate(&e),
+        sale: MockSaleClient::new(&e, &sale_id),
+        e,
+        vault,
+        admin,
+        trustee,
+        borrower,
+        usdc,
+        usdc_admin,
+        settlement,
+    }
+}
+
+/// Sale closes with the full raise in the vault, as token_sale.close() does.
+fn fund(t: &T) {
+    t.usdc_admin.mint(&t.vault.address, &PRINCIPAL);
+    t.sale.set_raise(&1, &1, &PRINCIPAL, &PRINCIPAL);
+    assert_eq!(t.vault.sync_raise(), STATE_FUNDED);
+}
+
+/// Funded, 900 released to the borrower, 100 kept as reserve.
+fn disbursed(t: &T) {
+    fund(t);
+    t.vault.disburse(&900);
+}
+
+fn split(t: &T) -> (Vec<Address>, Vec<i128>) {
+    (vec![&t.e, t.inv1.clone(), t.inv2.clone()], vec![&t.e, 60i128, 40i128])
+}
+
+// ═══════════════════════════════════════════════════════
+//  Constructor and configure
+// ═══════════════════════════════════════════════════════
+
+#[test]
+fn constructor_stores_links_and_starts_raising() {
+    let t = setup();
+    let (a, s, _d, st) = t.vault.links();
+    assert_eq!(a, t.admin);
+    assert_eq!(s, t.sale.address);
+    assert_eq!(st, t.settlement.address);
+    assert_eq!(t.vault.state(), STATE_RAISING);
+    assert_eq!(t.vault.version(), 1);
+}
+
+#[test]
+fn configure_only_once() {
+    let t = setup();
+    let r = t.vault.try_configure(
+        &t.trustee, &t.borrower, &t.usdc.address, &COUPON, &vec![&t.e, DUE0], &GRACE, &PRINCIPAL,
+    );
+    assert_eq!(r, Err(Ok(VaultError::AlreadyConfigured)));
+}
+
+fn fresh_vault(e: &Env, sale_raise: (u32, u32, i128, i128)) -> (RepaymentVaultClient<'_>, Address) {
+    let admin = Address::generate(e);
+    let sale_id = e.register(MockSale, ());
+    MockSaleClient::new(e, &sale_id).set_raise(&sale_raise.0, &sale_raise.1, &sale_raise.2, &sale_raise.3);
+    let id = e.register(
+        RepaymentVault,
+        (&admin, &sale_id, &Address::generate(e), &Address::generate(e)),
+    );
+    (RepaymentVaultClient::new(e, &id), Address::generate(e))
+}
+
+#[test]
+fn configure_rejects_bad_schedules_and_amounts() {
+    let e = Env::default();
+    e.mock_all_auths();
+    e.ledger().set_sequence_number(100);
+    let (v, usdc) = fresh_vault(&e, (1, 0, 0, 0));
+    let (tr, bo) = (Address::generate(&e), Address::generate(&e));
+    // empty
+    assert_eq!(v.try_configure(&tr, &bo, &usdc, &1, &Vec::new(&e), &1, &1), Err(Ok(VaultError::InvalidSchedule)));
+    // not increasing
+    assert_eq!(v.try_configure(&tr, &bo, &usdc, &1, &vec![&e, 300, 200], &1, &1), Err(Ok(VaultError::InvalidSchedule)));
+    // in the past
+    assert_eq!(v.try_configure(&tr, &bo, &usdc, &1, &vec![&e, 50], &1, &1), Err(Ok(VaultError::InvalidSchedule)));
+    // principal zero, coupon negative
+    assert_eq!(v.try_configure(&tr, &bo, &usdc, &1, &vec![&e, 200], &1, &0), Err(Ok(VaultError::InvalidAmount)));
+    assert_eq!(v.try_configure(&tr, &bo, &usdc, &-1, &vec![&e, 200], &1, &1), Err(Ok(VaultError::InvalidAmount)));
+    // trustee must not be the borrower
+    assert_eq!(v.try_configure(&bo, &bo, &usdc, &1, &vec![&e, 200], &1, &1), Err(Ok(VaultError::TrusteeIsBorrower)));
+}
+
+#[test]
+fn configure_rejects_a_sale_that_already_raised_or_is_not_escrow() {
+    let e = Env::default();
+    e.mock_all_auths();
+    e.ledger().set_sequence_number(100);
+    let (tr, bo) = (Address::generate(&e), Address::generate(&e));
+    for raise in [(1u32, 0u32, 100i128, 10i128), (0, 0, 0, 0), (1, 1, 100, 100)] {
+        let (v, usdc) = fresh_vault(&e, raise);
+        assert_eq!(
+            v.try_configure(&tr, &bo, &usdc, &1, &vec![&e, 200], &1, &1),
+            Err(Ok(VaultError::SaleNotFresh))
+        );
+    }
+}
+
+#[test]
+fn configure_requires_admin_signature() {
+    let e = Env::default();
+    e.mock_all_auths();
+    e.ledger().set_sequence_number(100);
+    let (v, usdc) = fresh_vault(&e, (1, 0, 0, 0));
+    e.set_auths(&[]);
+    let (tr, bo) = (Address::generate(&e), Address::generate(&e));
+    assert!(v.try_configure(&tr, &bo, &usdc, &1, &vec![&e, 200], &1, &1).is_err());
+}
+
+#[test]
+fn calls_before_configure_fail_cleanly() {
+    let e = Env::default();
+    e.mock_all_auths();
+    let (v, _) = fresh_vault(&e, (1, 0, 0, 0));
+    assert_eq!(v.try_sync_raise(), Err(Ok(VaultError::NotConfigured)));
+    assert_eq!(v.try_disburse(&1), Err(Ok(VaultError::NotConfigured)));
+    assert_eq!(v.try_config(), Err(Ok(VaultError::NotConfigured)));
+}
+
+// ═══════════════════════════════════════════════════════
+//  sync_raise
+// ═══════════════════════════════════════════════════════
+
+#[test]
+fn sync_raise_while_raising_changes_nothing() {
+    let t = setup();
+    t.sale.set_raise(&1, &0, &PRINCIPAL, &400);
+    assert_eq!(t.vault.sync_raise(), STATE_RAISING);
+    assert_eq!(t.vault.state(), STATE_RAISING);
+}
+
+#[test]
+fn sync_raise_closed_with_money_in_vault_is_funded_and_idempotent() {
+    let t = setup();
+    fund(&t);
+    assert_eq!(t.vault.sync_raise(), STATE_FUNDED);
+    assert_eq!(t.vault.state(), STATE_FUNDED);
+}
+
+#[test]
+fn sync_raise_closed_without_the_money_fails() {
+    let t = setup();
+    t.usdc_admin.mint(&t.vault.address, &(PRINCIPAL - 1));
+    t.sale.set_raise(&1, &1, &PRINCIPAL, &PRINCIPAL);
+    assert_eq!(t.vault.try_sync_raise(), Err(Ok(VaultError::InsufficientBalance)));
+    assert_eq!(t.vault.state(), STATE_RAISING);
+}
+
+#[test]
+fn sync_raise_failed_sale_moves_to_refunding() {
+    let t = setup();
+    t.sale.set_raise(&1, &2, &PRINCIPAL, &300);
+    assert_eq!(t.vault.sync_raise(), STATE_REFUNDING);
+    // Refunding is terminal for the vault: nothing to disburse.
+    assert_eq!(t.vault.try_disburse(&1), Err(Ok(VaultError::WrongState)));
+}
+
+// ═══════════════════════════════════════════════════════
+//  disburse
+// ═══════════════════════════════════════════════════════
+
+#[test]
+fn disburse_releases_to_borrower_and_keeps_reserve() {
+    let t = setup();
+    disbursed(&t);
+    assert_eq!(t.vault.state(), STATE_DISBURSED);
+    assert_eq!(t.usdc.balance(&t.borrower), 900);
+    assert_eq!(t.usdc.balance(&t.vault.address), 100);
+}
+
+#[test]
+fn disburse_only_in_funded_and_within_balance() {
+    let t = setup();
+    assert_eq!(t.vault.try_disburse(&1), Err(Ok(VaultError::WrongState)));
+    fund(&t);
+    assert_eq!(t.vault.try_disburse(&0), Err(Ok(VaultError::InvalidAmount)));
+    assert_eq!(t.vault.try_disburse(&(PRINCIPAL + 1)), Err(Ok(VaultError::InvalidAmount)));
+    t.vault.disburse(&PRINCIPAL);
+    assert_eq!(t.vault.try_disburse(&1), Err(Ok(VaultError::WrongState)));
+}
+
+#[test]
+fn disburse_needs_the_trustee_not_the_admin() {
+    let t = setup();
+    fund(&t);
+    t.e.mock_auths(&[MockAuth {
+        address: &t.admin,
+        invoke: &MockAuthInvoke {
+            contract: &t.vault.address,
+            fn_name: "disburse",
+            args: (500i128,).into_val(&t.e),
+            sub_invokes: &[],
+        },
+    }]);
+    assert!(t.vault.try_disburse(&500).is_err());
+    t.e.mock_auths(&[MockAuth {
+        address: &t.trustee,
+        invoke: &MockAuthInvoke {
+            contract: &t.vault.address,
+            fn_name: "disburse",
+            args: (500i128,).into_val(&t.e),
+            sub_invokes: &[],
+        },
+    }]);
+    t.vault.disburse(&500);
+    assert_eq!(t.vault.state(), STATE_DISBURSED);
+}
+
+// ═══════════════════════════════════════════════════════
+//  pay_in / pay_coupon
+// ═══════════════════════════════════════════════════════
+
+#[test]
+fn pay_in_records_period_and_moves_to_repaying() {
+    let t = setup();
+    disbursed(&t);
+    t.vault.pay_in(&0, &COUPON);
+    assert_eq!(t.vault.state(), STATE_REPAYING);
+    assert_eq!(t.vault.period_status(&0), (DUE0, COUPON, false));
+    assert_eq!(t.usdc.balance(&t.vault.address), 200);
+    assert_eq!(t.vault.try_pay_in(&2, &1), Err(Ok(VaultError::BadPeriod)));
+    assert_eq!(t.vault.try_pay_in(&0, &0), Err(Ok(VaultError::InvalidAmount)));
+}
+
+#[test]
+fn pay_in_before_disburse_is_refused() {
+    let t = setup();
+    fund(&t);
+    assert_eq!(t.vault.try_pay_in(&0, &COUPON), Err(Ok(VaultError::WrongState)));
+}
+
+#[test]
+fn pay_coupon_waits_for_the_due_ledger() {
+    let t = setup();
+    disbursed(&t);
+    let (r, a) = split(&t);
+    assert_eq!(t.vault.try_pay_coupon(&0, &r, &a, &t.treasury, &0), Err(Ok(VaultError::NotDue)));
+}
+
+#[test]
+fn pay_coupon_pays_holders_through_the_distributor_and_is_idempotent() {
+    let t = setup();
+    disbursed(&t);
+    t.vault.pay_in(&0, &COUPON);
+    t.e.ledger().set_sequence_number(DUE0);
+    let (r, a) = split(&t);
+    t.vault.pay_coupon(&0, &r, &a, &t.treasury, &5);
+    assert_eq!(t.usdc.balance(&t.inv1), 60);
+    assert_eq!(t.usdc.balance(&t.inv2), 40);
+    assert_eq!(t.usdc.balance(&t.treasury), 5);
+    assert_eq!(t.usdc.balance(&t.vault.address), 95);
+    assert_eq!(t.vault.period_status(&0), (DUE0, COUPON, true));
+    // Second call: no-op, nobody is paid twice.
+    t.vault.pay_coupon(&0, &r, &a, &t.treasury, &5);
+    assert_eq!(t.usdc.balance(&t.inv1), 60);
+    assert_eq!(t.usdc.balance(&t.vault.address), 95);
+}
+
+#[test]
+fn pay_coupon_split_must_equal_the_coupon() {
+    let t = setup();
+    disbursed(&t);
+    t.e.ledger().set_sequence_number(DUE0);
+    let r = vec![&t.e, t.inv1.clone(), t.inv2.clone()];
+    assert_eq!(
+        t.vault.try_pay_coupon(&0, &r, &vec![&t.e, 60i128, 39i128], &t.treasury, &0),
+        Err(Ok(VaultError::CouponMismatch))
+    );
+    assert_eq!(
+        t.vault.try_pay_coupon(&0, &r, &vec![&t.e, 100i128], &t.treasury, &0),
+        Err(Ok(VaultError::LengthMismatch))
+    );
+    assert_eq!(
+        t.vault.try_pay_coupon(&0, &r, &vec![&t.e, 110i128, -10i128], &t.treasury, &0),
+        Err(Ok(VaultError::InvalidAmount))
+    );
+}
+
+#[test]
+fn pay_coupon_in_order_and_within_balance() {
+    let t = setup();
+    disbursed(&t);
+    t.e.ledger().set_sequence_number(DUE1);
+    let (r, a) = split(&t);
+    assert_eq!(t.vault.try_pay_coupon(&1, &r, &a, &t.treasury, &0), Err(Ok(VaultError::PreviousPeriodOpen)));
+    // Reserve is 100: the coupon fits, coupon plus a 1-stroop fee does not.
+    assert_eq!(t.vault.try_pay_coupon(&0, &r, &a, &t.treasury, &1), Err(Ok(VaultError::InsufficientBalance)));
+    t.vault.pay_coupon(&0, &r, &a, &t.treasury, &0);
+    assert_eq!(t.vault.state(), STATE_REPAYING);
+}
+
+/// The admin is the only signer. The vault's own authorization for the
+/// USDC transfers the distributor makes comes from authorize_as_current_contract,
+/// not from a mocked signature.
+#[test]
+fn pay_coupon_with_only_the_admin_signing() {
+    let t = setup();
+    disbursed(&t);
+    t.e.ledger().set_sequence_number(DUE0);
+    let (r, a) = split(&t);
+    t.e.mock_auths(&[MockAuth {
+        address: &t.admin,
+        invoke: &MockAuthInvoke {
+            contract: &t.vault.address,
+            fn_name: "pay_coupon",
+            args: (0u32, r.clone(), a.clone(), t.treasury.clone(), 0i128).into_val(&t.e),
+            sub_invokes: &[],
+        },
+    }]);
+    t.vault.pay_coupon(&0, &r, &a, &t.treasury, &0);
+    assert_eq!(t.usdc.balance(&t.inv1), 60);
+    assert_eq!(t.usdc.balance(&t.inv2), 40);
+}
+
+// ═══════════════════════════════════════════════════════
+//  mature / mark_settled
+// ═══════════════════════════════════════════════════════
+
+fn both_coupons_paid(t: &T) {
+    disbursed(t);
+    let (r, a) = split(t);
+    t.vault.pay_in(&0, &COUPON);
+    t.e.ledger().set_sequence_number(DUE0);
+    t.vault.pay_coupon(&0, &r, &a, &t.treasury, &0);
+    t.usdc_admin.mint(&t.borrower, &1_000);
+    t.vault.pay_in(&1, &(COUPON + PRINCIPAL));
+    t.e.ledger().set_sequence_number(DUE1);
+    t.vault.pay_coupon(&1, &r, &a, &t.treasury, &0);
+}
+
+#[test]
+fn full_cycle_ends_settled() {
+    let t = setup();
+    both_coupons_paid(&t);
+    // The 100 reserve the trustee kept back is still in the vault.
+    assert_eq!(t.usdc.balance(&t.vault.address), PRINCIPAL + 100);
+    t.e.mock_auths(&[MockAuth {
+        address: &t.admin,
+        invoke: &MockAuthInvoke {
+            contract: &t.vault.address,
+            fn_name: "mature",
+            args: (PRINCIPAL,).into_val(&t.e),
+            sub_invokes: &[],
+        },
+    }]);
+    t.vault.mature(&PRINCIPAL);
+    assert_eq!(t.vault.state(), STATE_MATURED);
+    assert_eq!(t.settlement.get_balance(), PRINCIPAL);
+    assert_eq!(t.vault.try_mark_settled(), Err(Ok(VaultError::NotSettled)));
+    t.settlement.pay_out(&t.inv1, &600);
+    t.settlement.pay_out(&t.inv2, &400);
+    t.vault.mark_settled();
+    assert_eq!(t.vault.state(), STATE_SETTLED);
+    assert_eq!(t.usdc.balance(&t.vault.address), 100);
+    assert_eq!(t.usdc.balance(&t.inv1), 60 + 60 + 600);
+    assert_eq!(t.usdc.balance(&t.inv2), 40 + 40 + 400);
+}
+
+#[test]
+fn mature_rules() {
+    let t = setup();
+    disbursed(&t);
+    let (r, a) = split(&t);
+    t.vault.pay_in(&0, &COUPON);
+    t.e.ledger().set_sequence_number(DUE0);
+    t.vault.pay_coupon(&0, &r, &a, &t.treasury, &0);
+    // Before the last due ledger.
+    assert_eq!(t.vault.try_mature(&PRINCIPAL), Err(Ok(VaultError::NotDue)));
+    t.e.ledger().set_sequence_number(DUE1);
+    // Last coupon still open.
+    assert_eq!(t.vault.try_mature(&PRINCIPAL), Err(Ok(VaultError::PreviousPeriodOpen)));
+    t.usdc_admin.mint(&t.borrower, &1_000);
+    t.vault.pay_in(&1, &(COUPON + PRINCIPAL));
+    t.vault.pay_coupon(&1, &r, &a, &t.treasury, &0);
+    assert_eq!(t.vault.try_mature(&(PRINCIPAL - 1)), Err(Ok(VaultError::BelowPrincipal)));
+    assert_eq!(t.vault.try_mature(&(PRINCIPAL + 101)), Err(Ok(VaultError::InsufficientBalance)));
+    t.vault.mature(&PRINCIPAL);
+    assert_eq!(t.vault.try_mature(&PRINCIPAL), Err(Ok(VaultError::WrongState)));
+}
+
+#[test]
+fn mark_settled_only_from_matured() {
+    let t = setup();
+    assert_eq!(t.vault.try_mark_settled(), Err(Ok(VaultError::WrongState)));
+}
+
+// ═══════════════════════════════════════════════════════
+//  default / recover
+// ═══════════════════════════════════════════════════════
+
+#[test]
+fn default_waits_for_due_plus_grace() {
+    let t = setup();
+    disbursed(&t);
+    t.e.ledger().set_sequence_number(DUE0 + GRACE);
+    assert_eq!(t.vault.try_declare_default(&0), Err(Ok(VaultError::NotInDefault)));
+    t.e.ledger().set_sequence_number(DUE0 + GRACE + 1);
+    t.vault.declare_default(&0);
+    assert_eq!(t.vault.state(), STATE_DEFAULTED);
+}
+
+#[test]
+fn no_default_when_the_period_was_paid_in() {
+    let t = setup();
+    disbursed(&t);
+    t.vault.pay_in(&0, &COUPON);
+    t.e.ledger().set_sequence_number(DUE0 + GRACE + 1);
+    assert_eq!(t.vault.try_declare_default(&0), Err(Ok(VaultError::NotInDefault)));
+}
+
+#[test]
+fn last_period_needs_coupon_plus_principal() {
+    let t = setup();
+    disbursed(&t);
+    t.vault.pay_in(&0, &COUPON);
+    t.usdc_admin.mint(&t.borrower, &1_000);
+    t.vault.pay_in(&1, &COUPON); // principal missing
+    t.e.ledger().set_sequence_number(DUE1 + GRACE + 1);
+    t.vault.declare_default(&1);
+    assert_eq!(t.vault.state(), STATE_DEFAULTED);
+}
+
+#[test]
+fn default_blocks_coupons_and_only_the_trustee_declares_it() {
+    let t = setup();
+    disbursed(&t);
+    t.e.ledger().set_sequence_number(DUE0 + GRACE + 1);
+    t.e.mock_auths(&[MockAuth {
+        address: &t.admin,
+        invoke: &MockAuthInvoke {
+            contract: &t.vault.address,
+            fn_name: "declare_default",
+            args: (0u32,).into_val(&t.e),
+            sub_invokes: &[],
+        },
+    }]);
+    assert!(t.vault.try_declare_default(&0).is_err());
+    t.e.mock_all_auths();
+    t.vault.declare_default(&0);
+    let (r, a) = split(&t);
+    assert_eq!(t.vault.try_pay_coupon(&0, &r, &a, &t.treasury, &0), Err(Ok(VaultError::Defaulted)));
+    assert_eq!(t.vault.try_disburse(&1), Err(Ok(VaultError::WrongState)));
+    assert_eq!(t.vault.try_declare_default(&0), Err(Ok(VaultError::WrongState)));
+}
+
+#[test]
+fn recover_sends_everything_to_settlement() {
+    let t = setup();
+    disbursed(&t);
+    t.e.ledger().set_sequence_number(DUE0 + GRACE + 1);
+    t.vault.declare_default(&0);
+    // A late payment after default still reaches the holders.
+    t.vault.pay_in(&0, &30);
+    assert_eq!(t.vault.state(), STATE_DEFAULTED);
+    t.e.mock_auths(&[MockAuth {
+        address: &t.trustee,
+        invoke: &MockAuthInvoke {
+            contract: &t.vault.address,
+            fn_name: "recover",
+            args: ().into_val(&t.e),
+            sub_invokes: &[],
+        },
+    }]);
+    assert_eq!(t.vault.recover(), 130);
+    assert_eq!(t.vault.state(), STATE_RECOVERED);
+    assert_eq!(t.usdc.balance(&t.vault.address), 0);
+    assert_eq!(t.settlement.get_balance(), 130);
+    t.e.mock_all_auths();
+    assert_eq!(t.vault.try_recover(), Err(Ok(VaultError::WrongState)));
+}
+
+#[test]
+fn recover_only_after_default() {
+    let t = setup();
+    disbursed(&t);
+    assert_eq!(t.vault.try_recover(), Err(Ok(VaultError::WrongState)));
+}
+
+// ═══════════════════════════════════════════════════════
+//  Reads and admin
+// ═══════════════════════════════════════════════════════
+
+#[test]
+fn reads_report_config_and_periods() {
+    let t = setup();
+    let c = t.vault.config();
+    assert_eq!(c.coupon_amount, COUPON);
+    assert_eq!(c.principal, PRINCIPAL);
+    assert_eq!(c.due_ledgers, vec![&t.e, DUE0, DUE1]);
+    assert_eq!(t.vault.period_status(&1), (DUE1, 0, false));
+    assert_eq!(t.vault.try_period_status(&2), Err(Ok(VaultError::BadPeriod)));
+}
+
+#[test]
+fn upgrade_needs_the_admin() {
+    let t = setup();
+    t.e.set_auths(&[]);
+    let hash = soroban_sdk::BytesN::from_array(&t.e, &[0u8; 32]);
+    assert!(t.vault.try_upgrade(&hash).is_err());
+}

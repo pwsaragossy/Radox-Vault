@@ -5,3 +5,4 @@ target/
 .caatinga/
 *.log
 .DS_Store
+target-testing/
