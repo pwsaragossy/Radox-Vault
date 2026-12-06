@@ -1,0 +1,124 @@
+// Two offerings on testnet, seven contracts, one dependency graph.
+//
+//   offering A (full cycle):   sale_a, settlement_a, vault_a
+//   offering B (default path): sale_b, settlement_b, vault_b
+//   shared coupon pipe:        distributor
+//
+// Each vault's constructor takes its sale, the distributor and its settlement
+// (`${contracts.X.contractId}`), so Caatinga deploys those first. postDeploy
+// then wires them: settlement.initialize, sale.create with company = the vault
+// (the raise lands in the vault), and vault.configure with the terms.
+//
+// Public addresses and the ledger schedule come from deploy/testnet.json,
+// written by scripts/setup-testnet.mjs and scripts/schedule.mjs. No secret
+// is read here: signing stays with the Stellar CLI identities.
+import { readFileSync } from "node:fs";
+import { defineConfig } from "@caatinga/core";
+
+const st = JSON.parse(readFileSync(new URL("./deploy/testnet.json", import.meta.url), "utf8"));
+const sched = st.schedule ?? { saleDeadline: 1, dueLedgers: [1, 2], graceLedgers: 1 };
+
+// ctg resolves string args as CLI identity aliases and rejects a literal
+// contract address (C...); a leading backslash passes it through as written.
+const lit = (c: string) => "\\" + c;
+
+const BUILD = ["--no-default-features", "--features", "testnet"];
+const wasm = (name: string) => `contracts/${name}/target/wasm32v1-none/release/${name}.wasm`;
+const contract = (name: string, extra: Record<string, unknown> = {}) => ({
+  path: `contracts/${name}`,
+  wasm: wasm(name),
+  buildFeatures: BUILD,
+  ...extra,
+});
+
+// 7 decimals: 10 USDC raised per offering, 0.5 USDC coupon per period.
+const PRINCIPAL = 100_000_000;
+const COUPON = 5_000_000;
+
+const offering = (x: "a" | "b", code: "RCLA" | "RCLB") => ({
+  contracts: {
+    [`sale_${x}`]: contract("token_sale"),
+    [`settlement_${x}`]: contract("maturity_settlement"),
+    [`vault_${x}`]: contract("repayment_vault", {
+      dependsOn: [`sale_${x}`, "distributor", `settlement_${x}`],
+      deployArgs: {
+        admin: "${source.address}",
+        sale: `\${contracts.sale_${x}.contractId}`,
+        distributor: "${contracts.distributor.contractId}",
+        settlement: `\${contracts.settlement_${x}.contractId}`,
+      },
+    }),
+  },
+  postDeploy: [
+    {
+      contract: `settlement_${x}`,
+      method: "initialize",
+      args: {
+        admin: "${source.address}",
+        usdc_sac: lit(st.usdcSac),
+        token_sac: lit(st.assets[code].sac),
+        treasury: st.accounts.treasury,
+        max_fee_bps: 500,
+      },
+    },
+    {
+      contract: `sale_${x}`,
+      method: "create",
+      args: {
+        admin: "${source.address}",
+        seller: "${source.address}",
+        sell_token: lit(st.assets[code].sac),
+        buy_token: lit(st.usdcSac),
+        treasury: st.accounts.treasury,
+        company: lit("${contracts.vault_" + x + ".contractId}"),
+        fixed_fee: 0,
+        sell_price: 1,
+        buy_price: 1,
+        deadline_ledger: sched.saleDeadline,
+        min_buy_amount: 0,
+        max_buy_per_buyer: 0,
+        raise_mode: 1, // escrow: money waits until the target closes
+      },
+    },
+    {
+      contract: `vault_${x}`,
+      method: "configure",
+      args: {
+        trustee: st.accounts.trustee,
+        borrower: st.accounts.borrower,
+        usdc: lit(st.usdcSac),
+        coupon_amount: COUPON,
+        due_ledgers: lit(JSON.stringify(sched.dueLedgers)),
+        grace_ledgers: sched.graceLedgers,
+        principal: PRINCIPAL,
+      },
+    },
+  ],
+});
+
+const A = offering("a", "RCLA");
+const B = offering("b", "RCLB");
+const smoke = (x: "a" | "b") => [
+  { contract: `vault_${x}`, method: "state", expect: "0" },
+  { contract: `vault_${x}`, method: "version", expect: "1" },
+  { contract: `vault_${x}`, method: "config", expect: { matcher: "contains" as const, value: st.accounts.trustee } },
+  { contract: `vault_${x}`, method: "links", expect: { matcher: "reachable" as const } },
+];
+
+export default defineConfig({
+  project: "radox-credit-lifecycle",
+  defaultNetwork: "testnet",
+  networks: {
+    testnet: {
+      rpcUrl: "https://soroban-testnet.stellar.org",
+      networkPassphrase: "Test SDF Network ; September 2015",
+    },
+  },
+  contracts: {
+    distributor: contract("yield_distributor", { deployArgs: { admin: "${source.address}" } }),
+    ...A.contracts,
+    ...B.contracts,
+  },
+  postDeploy: [...A.postDeploy, ...B.postDeploy],
+  smoke: { reads: [...smoke("a"), ...smoke("b")] },
+});

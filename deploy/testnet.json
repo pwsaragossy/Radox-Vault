@@ -18,5 +18,14 @@
       "asset": "RCLB:GASREAMWK32MG6LTCLBSM35QGXV5OFRMNBKLNAST2OXHKGEPGIVLMJYQ",
       "sac": "CAIYVHW2PL6SHVM4BUNPOSR4Z74SWZW6SEEGTCGSSJWA5YF7UULMGSTD"
     }
+  },
+  "schedule": {
+    "writtenAtLedger": 6104095,
+    "saleDeadline": 6107095,
+    "dueLedgers": [
+      6104245,
+      6104305
+    ],
+    "graceLedgers": 12
   }
 }
