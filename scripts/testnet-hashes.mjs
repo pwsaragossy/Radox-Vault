@@ -1,0 +1,27 @@
+#!/usr/bin/env node
+// Lists every contract call signed by the run identities since a time, from
+// Horizon, with its transaction hash. stellar CLI 30 does not print the hash
+// of a sent invoke, so the run log takes them from the network instead.
+import { readFileSync } from "node:fs";
+import { execFileSync } from "node:child_process";
+const st = JSON.parse(readFileSync("deploy/testnet.json", "utf8"));
+const art = JSON.parse(readFileSync("caatinga.artifacts.json", "utf8")).networks.testnet.contracts;
+const names = Object.fromEntries(Object.entries(art).map(([k, v]) => [v.contractId, k]));
+names[st.assets.RCLA.sac] = "RCLA SAC"; names[st.assets.RCLB.sac] = "RCLB SAC";
+const since = process.argv[2]; // ISO time the run started
+if (!since) throw new Error("usage: node scripts/testnet-hashes.mjs <ISO start time>");
+const rows = [];
+for (const [role, g] of Object.entries(st.accounts)) {
+  const r = await (await fetch(`https://horizon-testnet.stellar.org/accounts/${g}/operations?order=desc&limit=60`)).json();
+  for (const op of r._embedded.records) {
+    if (op.created_at < since || op.type !== "invoke_host_function" || op.source_account !== g) continue;
+    const p = op.parameters || [];
+    const dec = (x) => JSON.parse(execFileSync("stellar", ["xdr", "decode", "--type", "ScVal", "--output", "json"], { input: x.value }).toString());
+    const c = dec(p[0]).address, fn = dec(p[1]).symbol;
+    rows.push({ t: op.created_at, role, contract: names[c] || c, fn, hash: op.transaction_hash, ok: op.transaction_successful });
+  }
+}
+rows.sort((a, b) => a.t.localeCompare(b.t));
+console.log("| time (UTC) | signer | contract | function | tx |\n|---|---|---|---|---|");
+for (const r of rows) console.log(`| ${r.t.slice(11, 19)} | ${r.role} | ${r.contract} | \`${r.fn}\` | [${r.hash.slice(0, 12)}…](https://stellar.expert/explorer/testnet/tx/${r.hash})${r.ok ? "" : " FAILED"} |`);
+console.error(rows.length, "ops");
