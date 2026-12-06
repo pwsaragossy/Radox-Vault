@@ -40,7 +40,9 @@ grace before default, cumulative and capped at about 30 days.
 | `ctg upgrade` | vault v1 → v2 in place, same contract ID, storage intact |
 | `ctg rollback` | tried; it only rewrites the artifacts file, so the on-chain rollback is `ctg upgrade` with the saved v1 WASM ([FRICTION-LOG.md](FRICTION-LOG.md) #6) |
 | `ctg ci run` | doctor + smoke, inside [scripts/ci.sh](scripts/ci.sh) and [the workflow](.github/workflows/ci.yml) |
-| `ctg status`, `ctg doctor` | [docs/doctor-first.txt](docs/doctor-first.txt) |
+| `ctg status`, `ctg doctor` | first run [docs/doctor-first.txt](docs/doctor-first.txt), final run [docs/doctor-final.txt](docs/doctor-final.txt) |
+
+Time to first deploy, commands used and skipped, and versions: [docs/metrics.md](docs/metrics.md).
 
 ## Proof on testnet
 
@@ -127,7 +129,7 @@ integration/        the four contracts as WASM in one test: full cycle and defau
 caatinga.config.ts  the graph, wiring and smoke reads
 deploy/             public testnet addresses, ledger schedule, saved v1/v2 vault WASM
 scripts/            setup, schedule, lifecycle, upgrade demo, hashes, CI
-docs/               testnet runs with hashes, first ctg doctor, terminal recording
+docs/               testnet runs with hashes, first and final ctg doctor, metrics, terminal recording
 FRICTION-LOG.md     what slowed us down in Caatinga, and how we got past it
 ```
 

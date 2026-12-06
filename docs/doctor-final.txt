@@ -1,0 +1,179 @@
+$ npx ctg doctor --network testnet --source rcl-admin   # 2026-12-06T14:17:02Z, final run, commit 228f0bd
+ℹ Caatinga Doctor
+
+Warning: Stellar CLI 30.0.1 is newer than the last-tested 28.0.0; proceeding without compatibility guarantees.
+  Pin Stellar CLI to the last-tested version, or update Caatinga after re-running the parser fixtures.
+ℹ ✓ Node.js 26.14.0
+ℹ ✓ Stellar CLI 30.0.1 (1 warning)
+ℹ   ! STELLAR_CLI_UNTESTED_VERSION: Stellar CLI 30.0.1 is newer than the last-tested 28.0.0; proceeding without compatibility guarantees.
+ℹ ✓ @stellar/stellar-sdk 17.5.0 (1 warning)
+ℹ   ! STELLAR_SDK_UNTESTED_VERSION: @stellar/stellar-sdk 17.5.0 is newer than the last-tested 16.0.1; binding output may differ.
+ℹ ✓ rustc 1.99.1 (58cf8f9c3 2026-10-13)
+ℹ ✓ wasm32v1-none target installed
+ℹ ✓ Project dependencies installed
+ℹ ✓ caatinga.config.ts found
+ℹ ✓ caatinga.artifacts.json found
+ℹ ✓ network testnet found
+ℹ ✓ source identity rcl-admin found
+
+⚠ Running @caatinga/cli 3.14.0, but the 'latest' npm tag is 3.14.1 — update with: npm install -g @caatinga/cli@latest
+
+ℹ Network: testnet (flag)
+
+ℹ Deploy coverage (testnet):
+ℹ ✓ distributor — CACS5FD2FNS35O4G6SSXJXZI2CHLXUMXTPTSKHXSVKQLSANQVQTEWQAR
+ℹ ✓ sale_a — CAXAM6ACCIE5JW4QYHHJJTYMAQQM4YTGNHBSMEQDT3LCH4O2REDM4Y3V
+ℹ ✓ settlement_a — CA7LCKH63J6VGM7TBJOPLRIE4DBJ4EZNSGOHJPJBCEOGJEDRMJ7QAQBX
+ℹ ✓ vault_a — CAOQM5GI6P4L6RS7WCE76EYYU37B644VYL7673AYMBDBBVQCRCF4DIC6
+ℹ ✓ sale_b — CDJDCKLDAWMJZRCT5LKCSBZ6MBNUYWV5WVY3IVYKH25TAB5JB6EMYLTB
+ℹ ✓ settlement_b — CAICERNFKRJJOCLZ5DHFA26KE3I74N3VRFOJY7S2CQVZ2UNJYXJFTBRP
+ℹ ✓ vault_b — CB2NFYD23OMHJ47VLMA7B5BBJK2Q2WJP3XR4FTDBA3FPKGZX6YIPHC3U
+ℹ ✓ sale_c — CAMOY47CEC6Z3RYMXZOLMDVRKE64CI3ZGXG5G4JPA3DHYA22WKIUSPIR
+ℹ ✓ vault_c — CCQ4DN66YLSVIHBFOCACZHOMV7E7GWQ2U54H5KCEKP3O2GODHT5XJIOY
+
+ℹ Bindings (testnet):
+ℹ ✗ distributor — bindings unknown (frontend bindings are not configured)
+ℹ   Add a frontend section to caatinga.config.ts:
+
+ℹ     frontend: {
+ℹ       bindingsOutput: "./src/contracts/generated"
+ℹ     }
+
+ℹ   Bindings are written to that directory, one subdirectory per contract.
+ℹ ✗ sale_a — bindings unknown (frontend bindings are not configured)
+ℹ   Add a frontend section to caatinga.config.ts:
+
+ℹ     frontend: {
+ℹ       bindingsOutput: "./src/contracts/generated"
+ℹ     }
+
+ℹ   Bindings are written to that directory, one subdirectory per contract.
+ℹ ✗ settlement_a — bindings unknown (frontend bindings are not configured)
+ℹ   Add a frontend section to caatinga.config.ts:
+
+ℹ     frontend: {
+ℹ       bindingsOutput: "./src/contracts/generated"
+ℹ     }
+
+ℹ   Bindings are written to that directory, one subdirectory per contract.
+ℹ ✗ vault_a — bindings unknown (frontend bindings are not configured)
+ℹ   Add a frontend section to caatinga.config.ts:
+
+ℹ     frontend: {
+ℹ       bindingsOutput: "./src/contracts/generated"
+ℹ     }
+
+ℹ   Bindings are written to that directory, one subdirectory per contract.
+ℹ ✗ sale_b — bindings unknown (frontend bindings are not configured)
+ℹ   Add a frontend section to caatinga.config.ts:
+
+ℹ     frontend: {
+ℹ       bindingsOutput: "./src/contracts/generated"
+ℹ     }
+
+ℹ   Bindings are written to that directory, one subdirectory per contract.
+ℹ ✗ settlement_b — bindings unknown (frontend bindings are not configured)
+ℹ   Add a frontend section to caatinga.config.ts:
+
+ℹ     frontend: {
+ℹ       bindingsOutput: "./src/contracts/generated"
+ℹ     }
+
+ℹ   Bindings are written to that directory, one subdirectory per contract.
+ℹ ✗ vault_b — bindings unknown (frontend bindings are not configured)
+ℹ   Add a frontend section to caatinga.config.ts:
+
+ℹ     frontend: {
+ℹ       bindingsOutput: "./src/contracts/generated"
+ℹ     }
+
+ℹ   Bindings are written to that directory, one subdirectory per contract.
+ℹ ✗ sale_c — bindings unknown (frontend bindings are not configured)
+ℹ   Add a frontend section to caatinga.config.ts:
+
+ℹ     frontend: {
+ℹ       bindingsOutput: "./src/contracts/generated"
+ℹ     }
+
+ℹ   Bindings are written to that directory, one subdirectory per contract.
+ℹ ✗ vault_c — bindings unknown (frontend bindings are not configured)
+ℹ   Add a frontend section to caatinga.config.ts:
+
+ℹ     frontend: {
+ℹ       bindingsOutput: "./src/contracts/generated"
+ℹ     }
+
+ℹ   Bindings are written to that directory, one subdirectory per contract.
+
+ℹ WASM drift (testnet):
+ℹ ✗ vault_a — local cf61a839 vs artifact 00083fcf
+ℹ   Run: npx ctg deploy vault_a --if-changed --source <identity>
+ℹ ✗ vault_b — local cf61a839 vs artifact 00083fcf
+ℹ   Run: npx ctg deploy vault_b --if-changed --source <identity>
+ℹ ✗ vault_c — local cf61a839 vs artifact 00083fcf
+ℹ   Run: npx ctg deploy vault_c --if-changed --source <identity>
+
+ℹ Version matrix (minimum):
+ℹ   Stellar CLI: >= 23 (28 recommended)
+ℹ   @stellar/stellar-sdk: >= 13
+ℹ   soroban-sdk (from contract Cargo.toml):
+ℹ     distributor: 25.3.0
+ℹ     sale_a: 25.3.0
+ℹ     settlement_a: 25.3.0
+ℹ     vault_a: 25.3.0
+ℹ     sale_b: 25.3.0
+ℹ     settlement_b: 25.3.0
+ℹ     vault_b: 25.3.0
+ℹ     sale_c: 25.3.0
+ℹ     vault_c: 25.3.0
+
+ℹ Status: ready
+ℹ Production checklist: docs/production-readiness.md
+ℹ Known networks: testnet, mainnet
+
+$ npx ctg status
+✔ Project: radox-credit-lifecycle
+
+ℹ Network: testnet
+ℹ CONTRACT      CONTRACT ID  WASM HASH  DEPLOYED  BINDINGS  DEPS
+ℹ ────────────  ───────────  ─────────  ────────  ────────  ─────────────────────────────────
+ℹ distributor   CACS5…WQAR   8b2be82d   ✓         unknown   —
+ℹ sale_a        CAXAM…4Y3V   5de7d443   ✓         unknown   —
+ℹ settlement_a  CA7LC…AQBX   40644ca4   ✓         unknown   —
+ℹ vault_a       CAOQM…DIC6   00083fcf   ✓         unknown   sale_a, distributor, settlement_a
+ℹ sale_b        CDJDC…YLTB   5de7d443   ✓         unknown   —
+ℹ settlement_b  CAICE…TBRP   40644ca4   ✓         unknown   —
+ℹ vault_b       CB2NF…HC3U   00083fcf   ✓         unknown   sale_b, distributor, settlement_b
+ℹ sale_c        CAMOY…SPIR   5de7d443   ✓         unknown   —
+ℹ vault_c       CCQ4D…JIOY   00083fcf   ✓         unknown   sale_c, distributor, settlement_a
+(9 repeated warnings removed: bindings unknown because this project has no frontend)
+
+$ npx ctg ci run --network testnet --source rcl-admin   # last lines
+ℹ ✗ vault_b — local cf61a839 vs artifact 00083fcf
+ℹ ✗ vault_c — local cf61a839 vs artifact 00083fcf
+✔ distributor.get_admin
+✔ distributor.get_paused
+✔ vault_a.state
+✔ vault_a.version
+✔ vault_a.config
+✔ vault_a.links
+✔ sale_a.get_raise
+✔ sale_a.get_offer
+✔ vault_b.state
+✔ vault_b.version
+✔ vault_b.config
+✔ vault_b.links
+✔ sale_b.get_raise
+✔ sale_b.get_offer
+✔ vault_c.state
+✔ vault_c.version
+✔ vault_c.config
+✔ vault_c.links
+✔ sale_c.get_raise
+✔ sale_c.get_offer
+✔ settlement_a.get_admin
+✔ settlement_a.get_paused
+✔ settlement_b.get_admin
+✔ settlement_b.get_paused
+✔ Smoke passed (24 reads)
+✔ CI recipe complete
