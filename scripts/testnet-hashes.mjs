@@ -17,7 +17,9 @@ for (const [role, g] of Object.entries(st.accounts)) {
     if (op.created_at < since || op.type !== "invoke_host_function" || op.source_account !== g) continue;
     const p = op.parameters || [];
     const dec = (x) => JSON.parse(execFileSync("stellar", ["xdr", "decode", "--type", "ScVal", "--output", "json"], { input: x.value }).toString());
-    const c = dec(p[0]).address, fn = dec(p[1]).symbol;
+    // Uploads and deploys (ctg upgrade uploads the new WASM first) carry no contract/function pair.
+    const kind = /Upload/.test(op.function) ? "upload WASM" : /CreateContract/.test(op.function) ? "deploy" : null;
+    const c = kind ? "-" : dec(p[0]).address, fn = kind ?? dec(p[1]).symbol;
     rows.push({ t: op.created_at, role, contract: names[c] || c, fn, hash: op.transaction_hash, ok: op.transaction_successful });
   }
 }

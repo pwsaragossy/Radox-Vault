@@ -48,7 +48,7 @@ function call(id, source, fn, args = {}) {
 function refused(id, source, fn, args = {}) {
   const r = stellar(["contract", "invoke", "--id", id, "--source-account", source, "--network", NETWORK, "--send", "yes", "--", fn, ...flat(args)], { allowFail: true });
   if (r.ok) throw new Error(`${fn} by ${source} was expected to fail and succeeded: ${r.out}`);
-  const why = (r.err.match(/Error\(Contract, #\d+\)|Error\(Auth, \w+\)|non-existent contract function|MissingValue|InvalidAction/) || [r.err.split("\n").find((l) => l.trim()) || "error"])[0];
+  const why = (r.err.match(/Error\(Contract, #\d+\)|Error\(Auth, \w+\)|non-existent contract function|MissingValue|InvalidAction/) || [r.err.split("\n").find((l) => l.trim() && !/^ℹ|Simulating|Signing|Submitting/.test(l.trim())) || "error"])[0];
   out(`- \`${fn}\` by ${source}: **refused** at ledger ${latestLedger()}: \`${why}\` (simulation, no transaction)`);
 }
 const read = (id, fn, args = {}) => stellar(["contract", "invoke", "--id", id, "--source-account", IDS.admin, "--network", NETWORK, "--send", "no", "--", fn, ...flat(args)]).out;

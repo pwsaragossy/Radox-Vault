@@ -27,5 +27,15 @@
       6104305
     ],
     "graceLedgers": 12
+  },
+  "scheduleC": {
+    "writtenAtLedger": 6106245,
+    "saleDeadline": 6109245,
+    "dueLedgers": [
+      6106305,
+      6106365
+    ],
+    "graceLedgers": 12,
+    "extension": 120
   }
 }
