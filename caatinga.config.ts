@@ -96,6 +96,27 @@ const offering = (x: "a" | "b", code: "RCLA" | "RCLB") => ({
   ],
 });
 
+// Offering C exists for the v1 -> v2 upgrade demo (scripts/upgrade-demo.mjs):
+// a vault with a period still open, so extend_grace can be shown live. It has
+// no postDeploy hooks because `ctg wire` re-runs every hook and A and B are
+// already initialized (FRICTION-LOG item 4); the demo script wires it.
+// It reuses settlement_a as its settlement link: the demo never recovers.
+// VAULT_C_WASM points `ctg upgrade vault_c --no-build` at the saved v1 WASM
+// for the on-chain rollback (`ctg rollback` only rewrites the artifacts file).
+const C = {
+  sale_c: contract("token_sale"),
+  vault_c: contract("repayment_vault", {
+    ...(process.env.VAULT_C_WASM ? { wasm: process.env.VAULT_C_WASM } : {}),
+    dependsOn: ["sale_c", "distributor", "settlement_a"],
+    deployArgs: {
+      admin: "${source.address}",
+      sale: "${contracts.sale_c.contractId}",
+      distributor: "${contracts.distributor.contractId}",
+      settlement: "${contracts.settlement_a.contractId}",
+    },
+  }),
+};
+
 const A = offering("a", "RCLA");
 const B = offering("b", "RCLB");
 const smoke = (x: "a" | "b") => [
@@ -118,6 +139,7 @@ export default defineConfig({
     distributor: contract("yield_distributor", { deployArgs: { admin: "${source.address}" } }),
     ...A.contracts,
     ...B.contracts,
+    ...C,
   },
   postDeploy: [...A.postDeploy, ...B.postDeploy],
   smoke: { reads: [...smoke("a"), ...smoke("b")] },

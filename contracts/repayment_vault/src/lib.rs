@@ -31,7 +31,7 @@ use soroban_sdk::{
     Address, BytesN, Env, IntoVal, Symbol, Vec,
 };
 
-const CONTRACT_VERSION: u32 = 1;
+const CONTRACT_VERSION: u32 = 2;
 
 // Vault states, stored as u32 so an upgrade can add states without
 // re-encoding storage.
@@ -53,6 +53,9 @@ const SALE_STATE_FAILED: u32 = 2;
 
 /// Upper bound on the coupon schedule, so one config read stays cheap.
 const MAX_PERIODS: u32 = 64;
+
+/// v2: most grace the trustee may add to one period, in total (~30 days).
+const MAX_GRACE_EXTENSION: u32 = 518_400;
 
 const TTL_THRESHOLD: u32 = 17_280; // ~1 day at 5 s ledgers
 const TTL_EXTEND: u32 = 518_400; // ~30 days
@@ -86,6 +89,8 @@ pub enum VaultError {
     NotSettled = 16,
     Defaulted = 17,
     TrusteeIsBorrower = 18,
+    // v2
+    ExtensionTooLong = 19,
 }
 
 #[contracttype]
@@ -119,6 +124,8 @@ pub enum DataKey {
     Distributed(u32),
     DefaultedPeriod,
     SentToSettlement,
+    // v2: extra grace ledgers the trustee granted to a period.
+    GraceExtra(u32),
 }
 
 // ── Events ──────────────────────────────────────────────────────────────
@@ -165,6 +172,14 @@ pub struct DefaultDeclared {
     #[topic]
     pub period: u32,
     pub ledger: u32,
+}
+
+#[contractevent]
+pub struct GraceExtended {
+    #[topic]
+    pub period: u32,
+    pub ledgers: u32,
+    pub total: u32,
 }
 
 #[contractevent]
@@ -486,7 +501,7 @@ impl RepaymentVault {
             return Err(VaultError::WrongState);
         }
         let due = cfg.due_ledgers.get(period).unwrap();
-        let deadline = (due as u64) + (cfg.grace_ledgers as u64);
+        let deadline = (due as u64) + (cfg.grace_ledgers as u64) + (grace_extra_of(&e, period) as u64);
         if (e.ledger().sequence() as u64) <= deadline {
             return Err(VaultError::NotInDefault);
         }
@@ -497,6 +512,35 @@ impl RepaymentVault {
         set_state(&e, STATE_DEFAULTED);
         DefaultDeclared { period, ledger: e.ledger().sequence() }.publish(&e);
         Ok(())
+    }
+
+    /// v2. Trustee grants a period more grace before default can be declared
+    /// (a waiver agreed with the holders). Cumulative per period, capped at
+    /// MAX_GRACE_EXTENSION; only while the loan is out and not in default.
+    pub fn extend_grace(e: Env, period: u32, ledgers: u32) -> Result<u32, VaultError> {
+        let cfg = config_of(&e)?;
+        cfg.trustee.require_auth();
+        check_period(&cfg, period)?;
+        let state = state_of(&e);
+        if state != STATE_DISBURSED && state != STATE_REPAYING {
+            return Err(VaultError::WrongState);
+        }
+        if ledgers == 0 {
+            return Err(VaultError::InvalidAmount);
+        }
+        let total = grace_extra_of(&e, period)
+            .checked_add(ledgers)
+            .filter(|t| *t <= MAX_GRACE_EXTENSION)
+            .ok_or(VaultError::ExtensionTooLong)?;
+        e.storage().instance().set(&DataKey::GraceExtra(period), &total);
+        bump(&e);
+        GraceExtended { period, ledgers, total }.publish(&e);
+        Ok(total)
+    }
+
+    /// v2. Extra grace granted to a period (0 when none).
+    pub fn grace_extension(e: Env, period: u32) -> u32 {
+        grace_extra_of(&e, period)
     }
 
     /// Trustee sends everything left in the vault to maturity_settlement,
@@ -588,6 +632,10 @@ fn settlement_client(e: &Env) -> SettlementClient<'_> {
 
 fn config_of(e: &Env) -> Result<Config, VaultError> {
     e.storage().instance().get(&DataKey::Config).ok_or(VaultError::NotConfigured)
+}
+
+fn grace_extra_of(e: &Env, period: u32) -> u32 {
+    e.storage().instance().get(&DataKey::GraceExtra(period)).unwrap_or(0)
 }
 
 fn state_of(e: &Env) -> u32 {

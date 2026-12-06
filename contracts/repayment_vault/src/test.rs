@@ -178,7 +178,7 @@ fn constructor_stores_links_and_starts_raising() {
     assert_eq!(s, t.sale.address);
     assert_eq!(st, t.settlement.address);
     assert_eq!(t.vault.state(), STATE_RAISING);
-    assert_eq!(t.vault.version(), 1);
+    assert_eq!(t.vault.version(), 2);
 }
 
 #[test]
@@ -629,6 +629,58 @@ fn reads_report_config_and_periods() {
     assert_eq!(c.due_ledgers, vec![&t.e, DUE0, DUE1]);
     assert_eq!(t.vault.period_status(&1), (DUE1, 0, false));
     assert_eq!(t.vault.try_period_status(&2), Err(Ok(VaultError::BadPeriod)));
+}
+
+// ═══════════════════════════════════════════════════════
+//  v2: extend_grace
+// ═══════════════════════════════════════════════════════
+
+#[test]
+fn extend_grace_moves_the_default_window_and_adds_up() {
+    let t = setup();
+    disbursed(&t);
+    assert_eq!(t.vault.extend_grace(&0, &10), 10);
+    assert_eq!(t.vault.extend_grace(&0, &5), 15);
+    assert_eq!(t.vault.grace_extension(&0), 15);
+    assert_eq!(t.vault.grace_extension(&1), 0);
+    t.e.ledger().set_sequence_number(DUE0 + GRACE + 15);
+    assert_eq!(t.vault.try_declare_default(&0), Err(Ok(VaultError::NotInDefault)));
+    t.e.ledger().set_sequence_number(DUE0 + GRACE + 16);
+    t.vault.declare_default(&0);
+    assert_eq!(t.vault.state(), STATE_DEFAULTED);
+}
+
+#[test]
+fn extend_grace_only_by_the_trustee() {
+    let t = setup();
+    disbursed(&t);
+    t.e.mock_auths(&[MockAuth {
+        address: &t.admin,
+        invoke: &MockAuthInvoke {
+            contract: &t.vault.address,
+            fn_name: "extend_grace",
+            args: (0u32, 10u32).into_val(&t.e),
+            sub_invokes: &[],
+        },
+    }]);
+    assert!(t.vault.try_extend_grace(&0, &10).is_err());
+    t.e.mock_all_auths();
+    assert_eq!(t.vault.grace_extension(&0), 0);
+}
+
+#[test]
+fn extend_grace_needs_a_live_loan_and_sane_values() {
+    let t = setup();
+    assert_eq!(t.vault.try_extend_grace(&0, &10), Err(Ok(VaultError::WrongState)));
+    disbursed(&t);
+    assert_eq!(t.vault.try_extend_grace(&2, &10), Err(Ok(VaultError::BadPeriod)));
+    assert_eq!(t.vault.try_extend_grace(&0, &0), Err(Ok(VaultError::InvalidAmount)));
+    assert_eq!(t.vault.try_extend_grace(&0, &518_401), Err(Ok(VaultError::ExtensionTooLong)));
+    t.vault.extend_grace(&0, &518_400);
+    assert_eq!(t.vault.try_extend_grace(&0, &1), Err(Ok(VaultError::ExtensionTooLong)));
+    t.e.ledger().set_sequence_number(DUE1 + GRACE + 1);
+    t.vault.declare_default(&1);
+    assert_eq!(t.vault.try_extend_grace(&0, &1), Err(Ok(VaultError::WrongState)));
 }
 
 #[test]
