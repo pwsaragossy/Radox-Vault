@@ -3,6 +3,8 @@
 # against the testnet deploy in caatinga.artifacts.json).
 # No secret is used: smoke only simulates reads, so CI signs nothing and uses
 # a throwaway testnet identity funded by friendbot.
+# It depends on testnet being up: a testnet reset or a friendbot outage turns
+# the smoke step red with no code change (redeploy with the README steps).
 name: ci
 on:
   push:
@@ -24,10 +26,14 @@ jobs:
             ~/.cargo/registry
             ~/.cargo/git
           key: cargo-${{ runner.os }}-stellar-30.0.1-${{ hashFiles('**/Cargo.lock') }}
-      - name: Rust toolchain (pinned by each rust-toolchain.toml)
-        run: rustup show
-      - name: Stellar CLI 30.0.1
-        run: command -v stellar >/dev/null || cargo install --locked stellar-cli@30.0.1
+      - name: Rust 1.91.1 with the WASM targets (the version each rust-toolchain.toml pins)
+        run: |
+          rustup toolchain install 1.91.1 --profile minimal --target wasm32v1-none,wasm32-unknown-unknown
+          rustup default 1.91.1
+      - name: Stellar CLI 30.0.1 (from source; system libraries it links)
+        run: |
+          sudo apt-get update && sudo apt-get install -y libudev-dev libdbus-1-dev pkg-config
+          command -v stellar >/dev/null || cargo install --locked stellar-cli@30.0.1
       - name: Node dependencies (exact lockfile, no install scripts)
         run: npm ci --ignore-scripts
       - name: Throwaway testnet identity for the smoke reads

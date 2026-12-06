@@ -36,7 +36,7 @@ const COUPON = U / 2;
 const GRACE = 12;
 const EXTRA = 120;
 
-const out = (s) => { console.log(s); appendFileSync(LOG, s + "\n"); };
+const out = (s) => { s = s.split(process.cwd() + "/").join("./"); console.log(s); appendFileSync(LOG, s + "\n"); };
 const step = (s) => out(`\n### ${s}\n`);
 const flat = (args) => Object.entries(args).flatMap(([k, v]) => [`--${k}`, typeof v === "string" ? v : JSON.stringify(v)]);
 

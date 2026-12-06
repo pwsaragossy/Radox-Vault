@@ -109,6 +109,16 @@ const artifactsFile = new URL("./caatinga.artifacts.json", import.meta.url);
 const withC =
   process.env.WITH_OFFERING_C === "1" ||
   (existsSync(artifactsFile) && !!JSON.parse(readFileSync(artifactsFile, "utf8")).networks?.testnet?.contracts?.vault_c);
+// Contract IDs Caatinga recorded, so the smoke checks the wiring itself:
+// each vault's links point at its own sale, the distributor and its settlement,
+// and each sale pays into its own vault. Before the first deploy there are no
+// IDs yet and these reads only check that the call answers.
+const recorded: Record<string, { contractId: string }> = existsSync(artifactsFile)
+  ? JSON.parse(readFileSync(artifactsFile, "utf8")).networks?.testnet?.contracts ?? {}
+  : {};
+const idOf = (name: string) => recorded[name]?.contractId ?? "";
+const settlementOf = (x: string) => (x === "c" ? "settlement_a" : `settlement_${x}`);
+
 const C = {
   sale_c: contract("token_sale"),
   vault_c: contract("repayment_vault", {
@@ -137,8 +147,13 @@ const smoke = (x: "a" | "b" | "c") => [
   { contract: `vault_${x}`, method: "state", expect: VAULT_STATE },
   { contract: `vault_${x}`, method: "version", expect: { matcher: "matches" as const, value: "^[12]$" } }, // v1 recorded, v2 from source
   { contract: `vault_${x}`, method: "config", expect: { matcher: "contains" as const, value: st.accounts.trustee } },
-  { contract: `vault_${x}`, method: "links", expect: isAdmin },
+  {
+    contract: `vault_${x}`,
+    method: "links", // (admin, sale, distributor, settlement), in that order
+    expect: { matcher: "matches" as const, value: [st.accounts.admin, idOf(`sale_${x}`), idOf("distributor"), idOf(settlementOf(x))].join(".*") },
+  },
   { contract: `sale_${x}`, method: "get_raise", expect: ESCROW_RAISE },
+  { contract: `sale_${x}`, method: "get_offer", expect: { matcher: "contains" as const, value: idOf(`vault_${x}`) } }, // company = the vault
 ];
 const settlementSmoke = (x: "a" | "b") => [
   { contract: `settlement_${x}`, method: "get_admin", expect: isAdmin },

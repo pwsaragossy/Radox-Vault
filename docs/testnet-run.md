@@ -25,7 +25,7 @@ Schedule: due ledgers 6104245 and 6104305, grace 12 ledgers. Each offering raise
 | settlement_b | [CAICERNFKRJJOCLZ5DHFA26KE3I74N3VRFOJY7S2CQVZ2UNJYXJFTBRP](https://stellar.expert/explorer/testnet/contract/CAICERNFKRJJOCLZ5DHFA26KE3I74N3VRFOJY7S2CQVZ2UNJYXJFTBRP) | `40644ca478beedc5…` |
 | vault_b | [CB2NFYD23OMHJ47VLMA7B5BBJK2Q2WJP3XR4FTDBA3FPKGZX6YIPHC3U](https://stellar.expert/explorer/testnet/contract/CB2NFYD23OMHJ47VLMA7B5BBJK2Q2WJP3XR4FTDBA3FPKGZX6YIPHC3U) | `00083fcf4acdf121…` |
 
-Smoke after wire: `ctg smoke` 8/8 reads (state, version, config, links on both vaults).
+Smoke after wire, at the time of this run: `ctg smoke` 8/8 reads (state, version, config, links on both vaults). The smoke has 24 reads since the CI stage.
 
 ## Every signed call, in order
 
@@ -63,7 +63,7 @@ Offering B (vault_b): raise, disburse 9 of 10, no payment, declare_default after
 | 08:19:53 | admin | settlement_a | `settle_batch` | [be7fc48f223c…](https://stellar.expert/explorer/testnet/tx/be7fc48f223c32145b54148b2ad66d1435b98bba7a935145e90d74757243f944) |
 | 08:19:58 | admin | vault_a | `mark_settled` | [453756b6e2df…](https://stellar.expert/explorer/testnet/tx/453756b6e2df031c88084ea240848385cb58102612bd32d6526d082f27eb8305) |
 
-## Balances after the run (Horizon)
+## Balances after the run (Horizon, snapshot right after this run; the upgrade demo of 11:01 UTC later reused RCLA and moved these balances)
 
 - inv1: RCLA 0.0000000, RCLB 0.0000000, USDC 7.2000000
 - inv2: RCLA 0.0000000, RCLB 0.0000000, USDC 8.8000000
