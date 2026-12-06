@@ -18,7 +18,7 @@
 // Refused calls fail in simulation and never reach the ledger, so they have no
 // hash: the log records the contract error code and the ledger instead.
 //
-//   VAULT_C_WASM=deploy/wasm/repayment_vault_v1.wasm npx ctg deploy vault_c --source rcl-admin --network testnet --no-wire
+//   WITH_OFFERING_C=1 VAULT_C_WASM=deploy/wasm/repayment_vault_v1.wasm npx ctg deploy vault_c --source rcl-admin --network testnet --no-wire
 //   node scripts/upgrade-demo.mjs
 import { createHash } from "node:crypto";
 import { readFileSync, appendFileSync } from "node:fs";

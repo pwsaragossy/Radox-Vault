@@ -12,7 +12,7 @@
 // Public addresses and the ledger schedule come from deploy/testnet.json,
 // written by scripts/setup-testnet.mjs and scripts/schedule.mjs. No secret
 // is read here: signing stays with the Stellar CLI identities.
-import { readFileSync } from "node:fs";
+import { existsSync, readFileSync } from "node:fs";
 import { defineConfig } from "@caatinga/core";
 
 const st = JSON.parse(readFileSync(new URL("./deploy/testnet.json", import.meta.url), "utf8"));
@@ -103,6 +103,12 @@ const offering = (x: "a" | "b", code: "RCLA" | "RCLB") => ({
 // It reuses settlement_a as its settlement link: the demo never recovers.
 // VAULT_C_WASM points `ctg upgrade vault_c --no-build` at the saved v1 WASM
 // for the on-chain rollback (`ctg rollback` only rewrites the artifacts file).
+// C joins the graph once it is deployed (it is in the artifacts) or when asked
+// for with WITH_OFFERING_C=1, so a fresh `ctg deploy` builds and smokes A and B only.
+const artifactsFile = new URL("./caatinga.artifacts.json", import.meta.url);
+const withC =
+  process.env.WITH_OFFERING_C === "1" ||
+  (existsSync(artifactsFile) && !!JSON.parse(readFileSync(artifactsFile, "utf8")).networks?.testnet?.contracts?.vault_c);
 const C = {
   sale_c: contract("token_sale"),
   vault_c: contract("repayment_vault", {
@@ -129,7 +135,7 @@ const isAdmin = { matcher: "contains" as const, value: st.accounts.admin };
 const notPaused = "false";
 const smoke = (x: "a" | "b" | "c") => [
   { contract: `vault_${x}`, method: "state", expect: VAULT_STATE },
-  { contract: `vault_${x}`, method: "version", expect: "1" },
+  { contract: `vault_${x}`, method: "version", expect: { matcher: "matches" as const, value: "^[12]$" } }, // v1 recorded, v2 from source
   { contract: `vault_${x}`, method: "config", expect: { matcher: "contains" as const, value: st.accounts.trustee } },
   { contract: `vault_${x}`, method: "links", expect: isAdmin },
   { contract: `sale_${x}`, method: "get_raise", expect: ESCROW_RAISE },
@@ -152,14 +158,14 @@ export default defineConfig({
     distributor: contract("yield_distributor", { deployArgs: { admin: "${source.address}" } }),
     ...A.contracts,
     ...B.contracts,
-    ...C,
+    ...(withC ? C : {}),
   },
   postDeploy: [...A.postDeploy, ...B.postDeploy],
   smoke: {
     reads: [
       { contract: "distributor", method: "get_admin", expect: isAdmin },
       { contract: "distributor", method: "get_paused", expect: notPaused },
-      ...smoke("a"), ...smoke("b"), ...smoke("c"),
+      ...smoke("a"), ...smoke("b"), ...(withC ? smoke("c") : []),
       ...settlementSmoke("a"), ...settlementSmoke("b"),
     ],
   },
