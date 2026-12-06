@@ -386,6 +386,49 @@
             "timestamp": "2026-12-06T08:02:51.528Z",
             "checksum": "00083fcf4acdf121b8120a23146f8088a907423063e5267bd2c4959e982f9357"
           }
+        },
+        "sale_c": {
+          "contractId": "CAMOY47CEC6Z3RYMXZOLMDVRKE64CI3ZGXG5G4JPA3DHYA22WKIUSPIR",
+          "wasmHash": "5de7d4438e6a45f1173eab6376e6d6c221cc6c12d374ce3088bbcd042344a1f5",
+          "deployedAt": "2026-12-06T11:01:06.525Z",
+          "sourcePath": "contracts/token_sale",
+          "wasmPath": "contracts/token_sale/target/wasm32v1-none/release/token_sale.wasm",
+          "dependencies": [],
+          "resolvedDeployArgs": {},
+          "metadata": {
+            "gitCommit": "b81b44beb4688a26b5757c5b8126d1f2dabcd312",
+            "rustcVersion": "rustc 1.99.1 (58cf8f9c3 2026-10-13)",
+            "caatingaVersion": "3.14.0",
+            "network": "testnet",
+            "timestamp": "2026-12-06T11:01:06.523Z",
+            "checksum": "5de7d4438e6a45f1173eab6376e6d6c221cc6c12d374ce3088bbcd042344a1f5"
+          }
+        },
+        "vault_c": {
+          "contractId": "CCQ4DN66YLSVIHBFOCACZHOMV7E7GWQ2U54H5KCEKP3O2GODHT5XJIOY",
+          "wasmHash": "00083fcf4acdf121b8120a23146f8088a907423063e5267bd2c4959e982f9357",
+          "deployedAt": "2026-12-06T11:01:09.623Z",
+          "sourcePath": "contracts/repayment_vault",
+          "wasmPath": "deploy/wasm/repayment_vault_v1.wasm",
+          "dependencies": [
+            "sale_c",
+            "distributor",
+            "settlement_a"
+          ],
+          "resolvedDeployArgs": {
+            "admin": "GASREAMWK32MG6LTCLBSM35QGXV5OFRMNBKLNAST2OXHKGEPGIVLMJYQ",
+            "sale": "CAMOY47CEC6Z3RYMXZOLMDVRKE64CI3ZGXG5G4JPA3DHYA22WKIUSPIR",
+            "distributor": "CACS5FD2FNS35O4G6SSXJXZI2CHLXUMXTPTSKHXSVKQLSANQVQTEWQAR",
+            "settlement": "CA7LCKH63J6VGM7TBJOPLRIE4DBJ4EZNSGOHJPJBCEOGJEDRMJ7QAQBX"
+          },
+          "metadata": {
+            "gitCommit": "b81b44beb4688a26b5757c5b8126d1f2dabcd312",
+            "rustcVersion": "rustc 1.99.1 (58cf8f9c3 2026-10-13)",
+            "caatingaVersion": "3.14.0",
+            "network": "testnet",
+            "timestamp": "2026-12-06T11:01:09.623Z",
+            "checksum": "00083fcf4acdf121b8120a23146f8088a907423063e5267bd2c4959e982f9357"
+          }
         }
       },
       "dependencyGraph": {
@@ -403,6 +446,12 @@
           "sale_b",
           "distributor",
           "settlement_b"
+        ],
+        "sale_c": [],
+        "vault_c": [
+          "sale_c",
+          "distributor",
+          "settlement_a"
         ]
       }
     }
