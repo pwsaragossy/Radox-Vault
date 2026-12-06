@@ -119,11 +119,24 @@ const C = {
 
 const A = offering("a", "RCLA");
 const B = offering("b", "RCLB");
-const smoke = (x: "a" | "b") => [
-  { contract: `vault_${x}`, method: "state", expect: "0" },
+// Smoke reads hold for a fresh deploy and for one that ran the whole cycle
+// (A Settled, B Recovered, C Defaulted after the rollback demo): they check the
+// wiring and invariants, not a life-cycle stage. A fixed `state == "0"` failed
+// once the run was done (FRICTION-LOG item 7).
+const VAULT_STATE = { matcher: "matches" as const, value: "^[0-8]$" }; // a known vault state
+const ESCROW_RAISE = { matcher: "matches" as const, value: "^\\[1," }; // get_raise: mode 1 = escrow
+const isAdmin = { matcher: "contains" as const, value: st.accounts.admin };
+const notPaused = "false";
+const smoke = (x: "a" | "b" | "c") => [
+  { contract: `vault_${x}`, method: "state", expect: VAULT_STATE },
   { contract: `vault_${x}`, method: "version", expect: "1" },
   { contract: `vault_${x}`, method: "config", expect: { matcher: "contains" as const, value: st.accounts.trustee } },
-  { contract: `vault_${x}`, method: "links", expect: { matcher: "reachable" as const } },
+  { contract: `vault_${x}`, method: "links", expect: isAdmin },
+  { contract: `sale_${x}`, method: "get_raise", expect: ESCROW_RAISE },
+];
+const settlementSmoke = (x: "a" | "b") => [
+  { contract: `settlement_${x}`, method: "get_admin", expect: isAdmin },
+  { contract: `settlement_${x}`, method: "get_paused", expect: notPaused },
 ];
 
 export default defineConfig({
@@ -142,5 +155,12 @@ export default defineConfig({
     ...C,
   },
   postDeploy: [...A.postDeploy, ...B.postDeploy],
-  smoke: { reads: [...smoke("a"), ...smoke("b")] },
+  smoke: {
+    reads: [
+      { contract: "distributor", method: "get_admin", expect: isAdmin },
+      { contract: "distributor", method: "get_paused", expect: notPaused },
+      ...smoke("a"), ...smoke("b"), ...smoke("c"),
+      ...settlementSmoke("a"), ...settlementSmoke("b"),
+    ],
+  },
 });

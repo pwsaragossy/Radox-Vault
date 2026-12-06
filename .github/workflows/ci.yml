@@ -1,0 +1,36 @@
+# Same recipe as scripts/ci.sh, which runs it locally: unit tests of the four
+# contracts, the integration test, then `ctg ci run` (doctor + smoke reads
+# against the testnet deploy in caatinga.artifacts.json).
+# No secret is used: smoke only simulates reads, so CI signs nothing and uses
+# a throwaway testnet identity funded by friendbot.
+name: ci
+on:
+  push:
+  pull_request:
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  ci:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 40
+    steps:
+      - uses: actions/checkout@v4
+      - name: Cache cargo
+        uses: actions/cache@v4
+        with:
+          path: |
+            ~/.cargo/bin
+            ~/.cargo/registry
+            ~/.cargo/git
+          key: cargo-${{ runner.os }}-stellar-30.0.1-${{ hashFiles('**/Cargo.lock') }}
+      - name: Rust toolchain (pinned by each rust-toolchain.toml)
+        run: rustup show
+      - name: Stellar CLI 30.0.1
+        run: command -v stellar >/dev/null || cargo install --locked stellar-cli@30.0.1
+      - name: Node dependencies (exact lockfile, no install scripts)
+        run: npm ci --ignore-scripts
+      - name: Throwaway testnet identity for the smoke reads
+        run: stellar keys generate ci-reader --network testnet --fund
+      - name: CI recipe
+        run: CTG_SOURCE=ci-reader bash scripts/ci.sh
