@@ -4,8 +4,10 @@
 //! SAC is accepted).
 //!
 //! The vault's own authorization of the USDC transfers that yield_distributor
-//! and maturity_settlement make on its behalf is never mocked: `pay_coupon`
-//! and `mature` run with only the admin's signature.
+//! and maturity_settlement make on its behalf is proven in the full-cycle test:
+//! there `pay_coupon` and `mature` run with only the admin's signature. The
+//! other steps, `recover` in the default path among them, run with every
+//! signature mocked.
 
 use soroban_sdk::testutils::{Address as _, IssuerFlags, Ledger, MockAuth, MockAuthInvoke};
 use soroban_sdk::{token, vec, Address, Env, IntoVal, Vec};

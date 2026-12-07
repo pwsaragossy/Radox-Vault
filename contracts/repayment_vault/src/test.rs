@@ -690,3 +690,200 @@ fn upgrade_needs_the_admin() {
     let hash = soroban_sdk::BytesN::from_array(&t.e, &[0u8; 32]);
     assert!(t.vault.try_upgrade(&hash).is_err());
 }
+
+// ═══════════════════════════════════════════════════════
+//  Who may not. One test per function that calls require_auth: every other
+//  party signs the same call and is refused, then the right party signs the
+//  same call and it goes through (so the refusal was about who signed).
+//  The constructor test is the exception: it only checks that the admin's
+//  signature is required.
+// ═══════════════════════════════════════════════════════
+
+/// Only `who` signs, and only the vault call `func(args)`.
+fn sign(e: &Env, vault: &Address, who: &Address, func: &str, args: Vec<soroban_sdk::Val>) {
+    e.mock_auths(&[MockAuth {
+        address: who,
+        invoke: &MockAuthInvoke { contract: vault, fn_name: func, args, sub_invokes: &[] },
+    }]);
+}
+
+/// Admin, trustee, borrower and an outsider, minus the one who may sign.
+fn everyone_but(t: &T, allowed: &Address) -> std::vec::Vec<Address> {
+    [t.admin.clone(), t.trustee.clone(), t.borrower.clone(), Address::generate(&t.e)]
+        .into_iter()
+        .filter(|a| a != allowed)
+        .collect()
+}
+
+#[test]
+fn only_the_admin_signs_the_constructor() {
+    let t = setup();
+    let admin = Address::generate(&t.e);
+    let other = Address::generate(&t.e);
+    t.e.register(RepaymentVault, (&admin, &other, &other, &other));
+    assert!(t.e.auths().iter().any(|(who, _)| *who == admin));
+}
+
+#[test]
+fn only_the_admin_configures() {
+    let e = Env::default();
+    e.mock_all_auths();
+    e.ledger().set_sequence_number(100);
+    let (v, usdc) = fresh_vault(&e, (1, 0, 0, 0));
+    let admin = v.links().0;
+    let (tr, bo) = (Address::generate(&e), Address::generate(&e));
+    let dues = vec![&e, 200u32];
+    let args: Vec<soroban_sdk::Val> =
+        (tr.clone(), bo.clone(), usdc.clone(), 1i128, dues.clone(), 1u32, 1i128).into_val(&e);
+    for who in [tr.clone(), bo.clone(), Address::generate(&e)] {
+        sign(&e, &v.address, &who, "configure", args.clone());
+        assert!(v.try_configure(&tr, &bo, &usdc, &1, &dues, &1, &1).is_err());
+    }
+    sign(&e, &v.address, &admin, "configure", args);
+    v.configure(&tr, &bo, &usdc, &1, &dues, &1, &1);
+}
+
+#[test]
+fn only_the_trustee_disburses() {
+    let t = setup();
+    fund(&t);
+    let args: Vec<soroban_sdk::Val> = (500i128,).into_val(&t.e);
+    for who in everyone_but(&t, &t.trustee) {
+        sign(&t.e, &t.vault.address, &who, "disburse", args.clone());
+        assert!(t.vault.try_disburse(&500).is_err());
+    }
+    assert_eq!(t.usdc.balance(&t.borrower), 0);
+    sign(&t.e, &t.vault.address, &t.trustee, "disburse", args);
+    t.vault.disburse(&500);
+    assert_eq!(t.usdc.balance(&t.borrower), 500);
+}
+
+#[test]
+fn only_the_borrower_pays_in_and_must_sign_the_vault_call() {
+    let t = setup();
+    disbursed(&t);
+    let args: Vec<soroban_sdk::Val> = (0u32, COUPON).into_val(&t.e);
+    let transfer: Vec<soroban_sdk::Val> =
+        (t.borrower.clone(), t.vault.address.clone(), COUPON).into_val(&t.e);
+    for who in everyone_but(&t, &t.borrower) {
+        sign(&t.e, &t.vault.address, &who, "pay_in", args.clone());
+        assert!(t.vault.try_pay_in(&0, &COUPON).is_err());
+    }
+    // A signature over the token transfer alone must not be enough: it does not
+    // say which period the money is for.
+    sign(&t.e, &t.usdc.address, &t.borrower, "transfer", transfer.clone());
+    assert!(t.vault.try_pay_in(&0, &COUPON).is_err());
+    assert_eq!(t.vault.period_status(&0), (DUE0, 0, false));
+    t.e.mock_auths(&[MockAuth {
+        address: &t.borrower,
+        invoke: &MockAuthInvoke {
+            contract: &t.vault.address,
+            fn_name: "pay_in",
+            args,
+            sub_invokes: &[MockAuthInvoke {
+                contract: &t.usdc.address,
+                fn_name: "transfer",
+                args: transfer,
+                sub_invokes: &[],
+            }],
+        },
+    }]);
+    t.vault.pay_in(&0, &COUPON);
+    assert_eq!(t.vault.period_status(&0), (DUE0, COUPON, false));
+}
+
+#[test]
+fn only_the_admin_pays_a_coupon() {
+    let t = setup();
+    disbursed(&t);
+    t.e.ledger().set_sequence_number(DUE0);
+    let (r, a) = split(&t);
+    let args: Vec<soroban_sdk::Val> =
+        (0u32, r.clone(), a.clone(), t.treasury.clone(), 0i128).into_val(&t.e);
+    for who in everyone_but(&t, &t.admin) {
+        sign(&t.e, &t.vault.address, &who, "pay_coupon", args.clone());
+        assert!(t.vault.try_pay_coupon(&0, &r, &a, &t.treasury, &0).is_err());
+    }
+    assert_eq!(t.usdc.balance(&t.inv1), 0);
+    sign(&t.e, &t.vault.address, &t.admin, "pay_coupon", args);
+    t.vault.pay_coupon(&0, &r, &a, &t.treasury, &0);
+    assert_eq!(t.usdc.balance(&t.inv1), 60);
+}
+
+#[test]
+fn only_the_admin_matures() {
+    let t = setup();
+    both_coupons_paid(&t);
+    let args: Vec<soroban_sdk::Val> = (PRINCIPAL,).into_val(&t.e);
+    for who in everyone_but(&t, &t.admin) {
+        sign(&t.e, &t.vault.address, &who, "mature", args.clone());
+        assert!(t.vault.try_mature(&PRINCIPAL).is_err());
+    }
+    assert_eq!(t.settlement.get_balance(), 0);
+    sign(&t.e, &t.vault.address, &t.admin, "mature", args);
+    t.vault.mature(&PRINCIPAL);
+    assert_eq!(t.settlement.get_balance(), PRINCIPAL);
+}
+
+#[test]
+fn only_the_trustee_declares_default() {
+    let t = setup();
+    disbursed(&t);
+    t.e.ledger().set_sequence_number(DUE0 + GRACE + 1);
+    let args: Vec<soroban_sdk::Val> = (0u32,).into_val(&t.e);
+    for who in everyone_but(&t, &t.trustee) {
+        sign(&t.e, &t.vault.address, &who, "declare_default", args.clone());
+        assert!(t.vault.try_declare_default(&0).is_err());
+    }
+    assert_eq!(t.vault.state(), STATE_DISBURSED);
+    sign(&t.e, &t.vault.address, &t.trustee, "declare_default", args);
+    t.vault.declare_default(&0);
+    assert_eq!(t.vault.state(), STATE_DEFAULTED);
+}
+
+#[test]
+fn only_the_trustee_extends_grace() {
+    let t = setup();
+    disbursed(&t);
+    let args: Vec<soroban_sdk::Val> = (0u32, 10u32).into_val(&t.e);
+    for who in everyone_but(&t, &t.trustee) {
+        sign(&t.e, &t.vault.address, &who, "extend_grace", args.clone());
+        assert!(t.vault.try_extend_grace(&0, &10).is_err());
+    }
+    assert_eq!(t.vault.grace_extension(&0), 0);
+    sign(&t.e, &t.vault.address, &t.trustee, "extend_grace", args);
+    assert_eq!(t.vault.extend_grace(&0, &10), 10);
+}
+
+#[test]
+fn only_the_trustee_recovers() {
+    let t = setup();
+    disbursed(&t);
+    t.e.ledger().set_sequence_number(DUE0 + GRACE + 1);
+    t.vault.declare_default(&0);
+    let args: Vec<soroban_sdk::Val> = ().into_val(&t.e);
+    for who in everyone_but(&t, &t.trustee) {
+        sign(&t.e, &t.vault.address, &who, "recover", args.clone());
+        assert!(t.vault.try_recover().is_err());
+    }
+    assert_eq!(t.settlement.get_balance(), 0);
+    sign(&t.e, &t.vault.address, &t.trustee, "recover", args);
+    assert_eq!(t.vault.recover(), 100);
+}
+
+#[test]
+fn only_the_admin_upgrades() {
+    let t = setup();
+    // A real WASM, so the call would succeed if the signature were not checked.
+    let wasm: &[u8] = include_bytes!("../../../deploy/wasm/repayment_vault_v1.wasm");
+    let hash = t.e.deployer().upload_contract_wasm(wasm);
+    let args: Vec<soroban_sdk::Val> = (hash.clone(),).into_val(&t.e);
+    for who in everyone_but(&t, &t.admin) {
+        sign(&t.e, &t.vault.address, &who, "upgrade", args.clone());
+        assert!(t.vault.try_upgrade(&hash).is_err());
+    }
+    assert_eq!(t.vault.version(), 2);
+    sign(&t.e, &t.vault.address, &t.admin, "upgrade", args);
+    t.vault.upgrade(&hash);
+    assert_eq!(t.vault.version(), 1);
+}

@@ -13,9 +13,11 @@ is which.
 
 One offering is one vault. Investors buy a security token in an escrow sale;
 the money lands in the vault, a trustee releases it to the borrower, the
-borrower pays coupons and principal back into the vault, and the vault pays the
-holders. If the borrower misses a payment past its grace, the trustee declares
-default and the vault sends what is left to the holders pro rata.
+borrower pays coupons and principal back into the vault, and the vault pays it
+out. If the borrower misses a payment past its grace, the trustee declares
+default and sends what is left in the vault to the settlement contract, which
+pays the holders. Who receives how much is decided by the admin, not computed
+on-chain: see [Trust model](#trust-model).
 
 | Contract | Role | Origin |
 |---|---|---|
@@ -74,7 +76,7 @@ reads it; install it once with `rustup toolchain install 1.91.1 --target wasm32v
 ```bash
 git clone <this repo> && cd radox-credit-lifecycle
 npm ci --ignore-scripts          # @caatinga/cli 3.14.0, pinned
-bash scripts/ci.sh               # 318 unit tests, integration test, ctg ci run against the recorded deploy
+bash scripts/ci.sh               # 328 unit tests, integration test, ctg ci run against the recorded deploy
 ```
 
 `scripts/ci.sh` reads the deploy already recorded in `caatinga.artifacts.json`.
@@ -105,17 +107,68 @@ until the contracts are deployed again with the steps above.
 identities signed since then, with its transaction hash (see
 [FRICTION-LOG.md](FRICTION-LOG.md) #5).
 
+### Keeping the testnet deploy alive
+
+Testnet archives contracts whose time to live runs out, and the contracts' own
+`extend_ttl` renews to about 30 days at most (the vault and the distributor only
+when less than a day is left). One script shows
+how long every instance, the two token SACs and each WASM still live, and renews
+them to the network maximum (about 180 days). Any funded identity can pay:
+
+```bash
+node scripts/ttl.mjs                                      # show
+node scripts/ttl.mjs --extend --source <funded identity>  # renew
+```
+
+The recorded deploy was renewed on 2026-12-07. The script does not touch the
+per-period and per-investor entries (see [Known limits](#known-limits)); an
+entry already archived needs `stellar contract restore` first.
+
 **Keys.** Signing stays with the Stellar CLI identities (`rcl-admin`,
 `rcl-trustee`, `rcl-borrower`, `rcl-inv1`, `rcl-inv2`, `rcl-treasury`) in the
 CLI's own store. The repository holds public addresses only
 ([deploy/testnet.json](deploy/testnet.json)); there is no `.env`.
 
+## Trust model
+
+The vault enforces the order of events and who may trigger each one. It does
+**not** guarantee that holders are paid: the admin is trusted for that.
+
+| Role | Can | Cannot |
+|---|---|---|
+| Admin (vault) | set the terms once; pay each coupon to **any addresses in any split** that adds up to the coupon, plus a fee to any address of up to 70% of the batch; send the principal to settlement; **replace the vault's code** | with the current code, pay a coupon before it is due or twice (an upgrade removes every limit) |
+| Trustee | release the raise (only to the borrower), extend grace, declare default on an unpaid period, send what is left to settlement; after declaring default, never send it, which leaves the money in the vault | send money anywhere but the borrower or settlement |
+| Settlement admin | choose who `settle_batch` pays and how much (it burns their tokens); **`withdraw` the money to any address**; before the first settlement, **`refund` it back into the vault, where only an upgrade can move it**; after either, `mark_settled` still marks a Matured vault Settled; pause (blocks `mature`, `recover` and every payout); replace its code | |
+| Sale admin | **replace the sale's code**, including while it holds the raise; freeze a buyer, which blocks their refund and token claim; take the security tokens out of the sale before it closes, leaving buyers unable to claim | |
+| Borrower | pay in for a period | take anything back |
+
+There is no pause on the vault and no way to change its admin or trustee. The
+distributor admin can pause and upgrade it; a paused distributor stops coupons,
+and therefore maturity. The security token's issuer can claw back any holder's
+tokens, and `settle_batch` refuses to pay an address with none. In the testnet
+deploy all of these admins, and the issuer, are one key.
+
 ## Known limits
 
-- `PaidIn` and `Distributed` per period live in persistent storage and get
-  about 30 days of TTL when written; `extend_ttl` bumps only the instance. A
-  loan with periods months apart needs those entries extended (or restored)
-  before maturity.
+Found in an independent review. None is fixed in the recorded contracts.
+
+| Limit | Effect |
+|---|---|
+| A zero coupon is accepted by `configure`, but the distributor refuses a zero amount | no coupon can be paid, so no maturity; if the borrower repaid the principal there is no default either. Only an upgrade frees the money |
+| The coupon fee comes out of the vault balance | with no reserve, the fee eats into the principal: `mature` fails and default cannot be declared unless the borrower pays extra |
+| The distributor takes at most 30 recipients and the vault pays a period in one call | an offering with more than 30 holders cannot pay a coupon (the error shows as `AlreadyConfigured`, the code of the distributor's `BatchTooLarge`) |
+| `mature` can send less than the vault holds | the rest stays in the vault: only an upgrade can move it after Matured, Settled or Recovered |
+| `mark_settled` needs a settlement balance of exactly zero | anyone can block it by sending 1 stroop, until the settlement admin withdraws it |
+| Only `disburse` leaves Funded | if the trustee never acts, investors have no refund |
+| Default looks only at what was paid in for that period | paying everything into period 0 still allows default on period 1 |
+
+Also:
+
+- `PaidIn` and `Distributed` per period live in persistent storage and get only
+  the network's minimum TTL when written (about 7 days on testnet): the
+  contract's bump fires only below one day left, and `extend_ttl` bumps only the
+  instance. A loan with periods months apart needs those entries extended (or
+  restored) before maturity.
 - After `declare_default`, `recover` needs a balance in the vault. A default
   with the vault already empty stays in Defaulted with nothing to recover.
 - Offering C reuses `settlement_a`: it exists only for the upgrade demo and
