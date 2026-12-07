@@ -11,7 +11,7 @@ Times are wall clock, UTC, 2026-12-06, between the failing command and the first
 | 3 | `C…` addresses and numbers read as identity aliases | about 3 min with #4, 2 extra redeploys |
 | 4 | `ctg wire` cannot resume | about 2.5 of the 3 min above |
 | 5 | no transaction hashes | under 1 min, 1 extra script |
-| 6 | `ctg rollback` after an in-place upgrade | under 3 min, no failed transaction |
+| 6 | `ctg rollback` after an in-place upgrade | no failed command; under 3 min to prepare another route |
 | 7 | one smoke for a fresh and a used deploy | under 1 min, 1 failed `ctg ci run` |
 | 8 | `ctg ci run --source` not passed to doctor | no time lost |
 
@@ -24,17 +24,17 @@ Times are wall clock, UTC, 2026-12-06, between the failing command and the first
 
 ## 2. No way to start the artifacts file in an existing repo
 
-- **Blocked:** `ctg deploy` stopped with `caatinga.artifacts.json was not found` (`CAATINGA_ARTIFACT_NOT_FOUND`). This repo did not start from `ctg init`, and the hint says `ctg init`, which creates a new project folder.
+- **Blocked:** `ctg deploy` stopped with `caatinga.artifacts.json was not found` (`CAATINGA_ARTIFACT_NOT_FOUND`). This repo did not start from `ctg init`, and the hint says `Run ctg init, or create the artifacts file`. `ctg init` creates a new project folder, and nothing prints the shape of the file.
 - **Cost:** under 1 min (07:59:09 to 07:59:20): one failed deploy and a throwaway project to read the shape of an empty file.
 - **Got past it:** wrote the empty v2 skeleton by hand (project name, `version: 2`, no contracts in it). Every contract entry in the file was written by `ctg`. [scripts/fresh-artifacts.mjs](scripts/fresh-artifacts.mjs) does the same for a new copy.
 - **Would close it:** `ctg deploy` creates the empty file when it is missing, or a `ctg artifacts init` command, and the hint names it.
 
 ## 3. Contract addresses and numeric strings are treated as identity aliases
 
-- **Blocked:** in `postDeploy` args (the same check runs for `ctg invoke`), a string of letters, digits, `_` or `-` that is not a `G…` address is looked up as a CLI identity. That includes `C…` contract addresses, even the ones Caatinga's own `${contracts.X.contractId}` resolves to, and numbers written as strings (`"5000000"`). The error is `CAATINGA_ADDRESS_ALIAS_UNRESOLVED`. `deployArgs` are not affected, so the same placeholder works in a constructor and fails in a hook.
+- **Blocked:** in `postDeploy` args (the same check runs for `ctg invoke` and `ctg read`, which have `--no-resolve-aliases`; hooks have no such option), a string of letters, digits, `_` or `-` that is not a `G…` address is looked up as a CLI identity. That includes `C…` contract addresses, even the ones Caatinga's own `${contracts.X.contractId}` resolves to, and numbers written as strings (`"5000000"`). The error is `CAATINGA_ADDRESS_ALIAS_UNRESOLVED`. `deployArgs` are not affected, so the same placeholder works in a constructor and fails in a hook.
 - **Cost:** about 3 min (08:00:26 to 08:03:28) and two full redeploys of the seven contracts (see #4).
 - **Got past it:** the error hint suggests a leading backslash, which works (`lit()` in [caatinga.config.ts](caatinga.config.ts)); amounts are now numbers, not strings.
-- **Would close it:** accept `C…` as an address (the code has a `G…` pattern only) and leave all-digit strings alone.
+- **Would close it:** accept `C…` as an address (the code has a `G…` pattern only), leave all-digit strings alone, and give hooks the same opt-out as `--no-resolve-aliases`.
 
 ## 4. A wire that fails halfway cannot be resumed
 
@@ -45,15 +45,15 @@ Times are wall clock, UTC, 2026-12-06, between the failing command and the first
 
 ## 5. Caatinga does not report transaction hashes
 
-- **Blocked:** we wanted a hash for every step. `ctg deploy`, `ctg wire` and `ctg upgrade` print none, and the artifacts file stores none. `ctg invoke` prints the CLI's standard output only when the function returns a value, so the hash Stellar CLI writes to standard error is dropped.
+- **Blocked:** we wanted a hash for every step. `ctg deploy`, `ctg wire` and `ctg upgrade` print none, and the artifacts file stores none. When a function returns a value, `ctg invoke` prints only the CLI's standard output, so the hash Stellar CLI writes to standard error is dropped.
 - **Cost:** under 1 min (08:20:17 to 08:20:54): one extra script.
 - **Got past it:** [scripts/testnet-hashes.mjs](scripts/testnet-hashes.mjs) reads each call's hash from Horizon. An earlier version of this item said Stellar CLI 30 does not print the hash. That was wrong: it does, on standard error, and our own run script discarded it.
 - **Would close it:** print the hash after each submitted transaction and record the deploy and upgrade hashes in `caatinga.artifacts.json`.
 
 ## 6. `ctg rollback` cannot undo an in-place upgrade
 
-- **Blocked:** `ctg upgrade` keeps the contract ID. `ctg rollback --to <that same ID>` returns the artifacts unchanged and still reports `Artifact rollback complete`. It warns `On-chain state unchanged`, but the recorded WASM hash did not change either: both stayed on v2 ([docs/upgrade-run.md](docs/upgrade-run.md)).
-- **Cost:** under 3 min to prepare the other route (10:58:29 to 11:00:48, which also covered a v2 test). No failed transaction.
+- **Blocked:** `ctg upgrade` keeps the contract ID. `ctg rollback` is described as a logical rollback to a prior contract ID, and `ctg rollback --to <that same ID>` returns the artifacts unchanged and still reports `Artifact rollback complete`. It warns `On-chain state unchanged`, but the recorded WASM hash did not change either: both stayed on v2 ([docs/upgrade-run.md](docs/upgrade-run.md)).
+- **Cost:** no failed command: we read the code before the run, so this one is preparation time, not time between a failure and a fix. Under 3 min for the other route (10:58:29 to 11:00:48, which also covered a v2 test).
 - **Got past it:** saved the v1 WASM before building v2 (`deploy/wasm/`) and ran `ctg upgrade vault_c --no-build --expected-hash <v1>` with `VAULT_C_WASM` pointing at it.
 - **Would close it:** the history already holds the previous `wasmHash` with `upgradeType: "in-place"`. A `ctg rollback --wasm-hash <hash>` could call the contract's upgrade with it; until then, rolling back to the current ID should fail, not report success.
 
@@ -61,7 +61,7 @@ Times are wall clock, UTC, 2026-12-06, between the failing command and the first
 
 - **Blocked:** each smoke read has one `expect`. Once offering A was Settled and B Recovered, `state == "0"` no longer held.
 - **Cost:** under 1 min to a green run again (12:46:11 to 12:46:48): one failed `ctg ci run`, 2 of 8 reads.
-- **Got past it:** the reads now check what holds at every stage: the state is a known vault state (`matches`), each vault's `links` lists its recorded sale, distributor and settlement, and each sale pays its own vault. The cost is that smoke no longer tells which stage a deploy is in.
+- **Got past it:** the state read now accepts any known vault state (`matches`). Later, in a review (12:57), we made the other reads stricter: each vault's `links` lists its recorded sale, distributor and settlement, and each sale pays its own vault. Smoke no longer tells which stage a deploy is in.
 - **Would close it:** named smoke sets, for example `ctg smoke --profile fresh` and `--profile settled`.
 
 ## 8. `ctg ci run --source` does not reach its doctor step

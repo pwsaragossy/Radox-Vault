@@ -1,8 +1,8 @@
 #!/usr/bin/env node
 // Lists every contract call signed by the run identities since a time, from
 // Horizon, with its transaction hash. The run scripts keep only the CLI's
-// stdout (the hash goes to stderr) and ctg prints no hashes, so the run log
-// takes them from the network (FRICTION-LOG item 5).
+// stdout and the hash goes to stderr; ctg deploy, wire and upgrade print none.
+// So the run log takes them from the network (FRICTION-LOG item 5).
 import { readFileSync } from "node:fs";
 import { execFileSync } from "node:child_process";
 const st = JSON.parse(readFileSync("deploy/testnet.json", "utf8"));

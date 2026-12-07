@@ -102,8 +102,8 @@ The CI smoke reads the live testnet deploy, so a testnet reset turns it red
 until the contracts are deployed again with the steps above.
 
 `node scripts/testnet-hashes.mjs <ISO start time>` lists every call the run
-identities signed since then, with its transaction hash (Stellar CLI 30 does
-not print it).
+identities signed since then, with its transaction hash (see
+[FRICTION-LOG.md](FRICTION-LOG.md) #5).
 
 **Keys.** Signing stays with the Stellar CLI identities (`rcl-admin`,
 `rcl-trustee`, `rcl-borrower`, `rcl-inv1`, `rcl-inv2`, `rcl-treasury`) in the
