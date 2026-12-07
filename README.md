@@ -181,7 +181,7 @@ contracts/          token_sale, yield_distributor, maturity_settlement (imported
 integration/        the four contracts as WASM in one test: full cycle and default path
 caatinga.config.ts  the graph, wiring and smoke reads
 deploy/             public testnet addresses, ledger schedule, saved v1/v2 vault WASM
-scripts/            setup, schedule, lifecycle, upgrade demo, hashes, CI
+scripts/            setup, schedule, lifecycle, upgrade demo, hashes, TTL, CI
 docs/               testnet runs with hashes, first and final ctg doctor, metrics, terminal recording
 FRICTION-LOG.md     what slowed us down in Caatinga, and how we got past it
 ```
