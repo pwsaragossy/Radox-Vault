@@ -8,7 +8,7 @@ import { execFileSync } from "node:child_process";
 const st = JSON.parse(readFileSync("deploy/testnet.json", "utf8"));
 const art = JSON.parse(readFileSync("caatinga.artifacts.json", "utf8")).networks.testnet.contracts;
 const names = Object.fromEntries(Object.entries(art).map(([k, v]) => [v.contractId, k]));
-names[st.assets.RCLA.sac] = "RCLA SAC"; names[st.assets.RCLB.sac] = "RCLB SAC";
+for (const [code, a] of Object.entries(st.assets)) names[a.sac] = `${code} SAC`;
 const since = process.argv[2]; // ISO time the run started
 if (!since) throw new Error("usage: node scripts/testnet-hashes.mjs <ISO start time>");
 const rows = [];
