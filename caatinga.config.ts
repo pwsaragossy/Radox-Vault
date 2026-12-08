@@ -119,6 +119,26 @@ const recorded: Record<string, { contractId: string }> = existsSync(artifactsFil
 const idOf = (name: string) => recorded[name]?.contractId ?? "";
 const settlementOf = (x: string) => (x === "c" ? "settlement_a" : `settlement_${x}`);
 
+// Offering D: the demo-video run at a realistic size (scripts/offering-d.mjs).
+// Its own sale, settlement and vault, and its own security token (RCLD), so A,
+// B and C stay exactly as proven. Like C it has no postDeploy hooks (`ctg wire`
+// re-runs every hook, FRICTION-LOG item 4): the script initializes and wires it.
+//   WITH_OFFERING_D=1 npx ctg deploy vault_d --source rcl-admin --network testnet --no-wire
+const withD = process.env.WITH_OFFERING_D === "1" || !!recorded.vault_d;
+const D = {
+  sale_d: contract("token_sale"),
+  settlement_d: contract("maturity_settlement"),
+  vault_d: contract("repayment_vault", {
+    dependsOn: ["sale_d", "distributor", "settlement_d"],
+    deployArgs: {
+      admin: "${source.address}",
+      sale: "${contracts.sale_d.contractId}",
+      distributor: "${contracts.distributor.contractId}",
+      settlement: "${contracts.settlement_d.contractId}",
+    },
+  }),
+};
+
 const C = {
   sale_c: contract("token_sale"),
   vault_c: contract("repayment_vault", {
@@ -143,7 +163,7 @@ const VAULT_STATE = { matcher: "matches" as const, value: "^[0-8]$" }; // a know
 const ESCROW_RAISE = { matcher: "matches" as const, value: "^\\[1," }; // get_raise: mode 1 = escrow
 const isAdmin = { matcher: "contains" as const, value: st.accounts.admin };
 const notPaused = "false";
-const smoke = (x: "a" | "b" | "c") => [
+const smoke = (x: "a" | "b" | "c" | "d") => [
   { contract: `vault_${x}`, method: "state", expect: VAULT_STATE },
   { contract: `vault_${x}`, method: "version", expect: { matcher: "matches" as const, value: "^[12]$" } }, // v1 recorded, v2 from source
   { contract: `vault_${x}`, method: "config", expect: { matcher: "contains" as const, value: st.accounts.trustee } },
@@ -155,7 +175,7 @@ const smoke = (x: "a" | "b" | "c") => [
   { contract: `sale_${x}`, method: "get_raise", expect: ESCROW_RAISE },
   { contract: `sale_${x}`, method: "get_offer", expect: { matcher: "contains" as const, value: idOf(`vault_${x}`) } }, // company = the vault
 ];
-const settlementSmoke = (x: "a" | "b") => [
+const settlementSmoke = (x: "a" | "b" | "d") => [
   { contract: `settlement_${x}`, method: "get_admin", expect: isAdmin },
   { contract: `settlement_${x}`, method: "get_paused", expect: notPaused },
 ];
@@ -174,6 +194,7 @@ export default defineConfig({
     ...A.contracts,
     ...B.contracts,
     ...(withC ? C : {}),
+    ...(withD ? D : {}),
   },
   postDeploy: [...A.postDeploy, ...B.postDeploy],
   smoke: {
@@ -182,6 +203,7 @@ export default defineConfig({
       { contract: "distributor", method: "get_paused", expect: notPaused },
       ...smoke("a"), ...smoke("b"), ...(withC ? smoke("c") : []),
       ...settlementSmoke("a"), ...settlementSmoke("b"),
+      ...(withD ? [...smoke("d"), ...settlementSmoke("d")] : []),
     ],
   },
 });
