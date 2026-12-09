@@ -524,6 +524,66 @@
             "timestamp": "2026-12-08T19:52:00.501Z",
             "checksum": "cf61a8398fbb87e593914b3887b42f85a5c6bf29b9ca4e9a527623c1e9dc28df"
           }
+        },
+        "sale_e": {
+          "contractId": "CBCAEJMKWZ2AVA6QF77CERBRUHJZGXSZH3JUH73OE5DT7HLBBHTSMIJZ",
+          "wasmHash": "5de7d4438e6a45f1173eab6376e6d6c221cc6c12d374ce3088bbcd042344a1f5",
+          "deployedAt": "2026-12-09T07:14:12.200Z",
+          "sourcePath": "contracts/token_sale",
+          "wasmPath": "contracts/token_sale/target/wasm32v1-none/release/token_sale.wasm",
+          "dependencies": [],
+          "resolvedDeployArgs": {},
+          "metadata": {
+            "gitCommit": "3772e4ec465c3c6159922977d7d29aa714064d84",
+            "rustcVersion": "rustc 1.99.1 (58cf8f9c3 2026-10-13)",
+            "caatingaVersion": "3.14.0",
+            "network": "testnet",
+            "timestamp": "2026-12-09T07:14:12.198Z",
+            "checksum": "5de7d4438e6a45f1173eab6376e6d6c221cc6c12d374ce3088bbcd042344a1f5"
+          }
+        },
+        "settlement_e": {
+          "contractId": "CBROCOYTXJHNL2O65YAG627FEHT7FX6WZV7Y2SX7PUOJZ2CIUDZB6G6Y",
+          "wasmHash": "40644ca478beedc539e80871151bc019106412230795af0bc62b519c8e11aad8",
+          "deployedAt": "2026-12-09T07:14:16.575Z",
+          "sourcePath": "contracts/maturity_settlement",
+          "wasmPath": "contracts/maturity_settlement/target/wasm32v1-none/release/maturity_settlement.wasm",
+          "dependencies": [],
+          "resolvedDeployArgs": {},
+          "metadata": {
+            "gitCommit": "3772e4ec465c3c6159922977d7d29aa714064d84",
+            "rustcVersion": "rustc 1.99.1 (58cf8f9c3 2026-10-13)",
+            "caatingaVersion": "3.14.0",
+            "network": "testnet",
+            "timestamp": "2026-12-09T07:14:16.574Z",
+            "checksum": "40644ca478beedc539e80871151bc019106412230795af0bc62b519c8e11aad8"
+          }
+        },
+        "vault_e": {
+          "contractId": "CDXIJCLHEU6RDLO7AR6Q6W67TMYVLB5JYHZB4Y72ZETFSKZIVQ222VF4",
+          "wasmHash": "cf61a8398fbb87e593914b3887b42f85a5c6bf29b9ca4e9a527623c1e9dc28df",
+          "deployedAt": "2026-12-09T07:14:21.202Z",
+          "sourcePath": "contracts/repayment_vault",
+          "wasmPath": "contracts/repayment_vault/target/wasm32v1-none/release/repayment_vault.wasm",
+          "dependencies": [
+            "sale_e",
+            "distributor",
+            "settlement_e"
+          ],
+          "resolvedDeployArgs": {
+            "admin": "GASREAMWK32MG6LTCLBSM35QGXV5OFRMNBKLNAST2OXHKGEPGIVLMJYQ",
+            "sale": "CBCAEJMKWZ2AVA6QF77CERBRUHJZGXSZH3JUH73OE5DT7HLBBHTSMIJZ",
+            "distributor": "CACS5FD2FNS35O4G6SSXJXZI2CHLXUMXTPTSKHXSVKQLSANQVQTEWQAR",
+            "settlement": "CBROCOYTXJHNL2O65YAG627FEHT7FX6WZV7Y2SX7PUOJZ2CIUDZB6G6Y"
+          },
+          "metadata": {
+            "gitCommit": "3772e4ec465c3c6159922977d7d29aa714064d84",
+            "rustcVersion": "rustc 1.99.1 (58cf8f9c3 2026-10-13)",
+            "caatingaVersion": "3.14.0",
+            "network": "testnet",
+            "timestamp": "2026-12-09T07:14:21.202Z",
+            "checksum": "cf61a8398fbb87e593914b3887b42f85a5c6bf29b9ca4e9a527623c1e9dc28df"
+          }
         }
       },
       "dependencyGraph": {
@@ -554,6 +614,13 @@
           "sale_d",
           "distributor",
           "settlement_d"
+        ],
+        "sale_e": [],
+        "settlement_e": [],
+        "vault_e": [
+          "sale_e",
+          "distributor",
+          "settlement_e"
         ]
       }
     }

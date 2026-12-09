@@ -21,6 +21,10 @@
     "RCLD": {
       "asset": "RCLD:GASREAMWK32MG6LTCLBSM35QGXV5OFRMNBKLNAST2OXHKGEPGIVLMJYQ",
       "sac": "CB4RK5IDPHJ663OX2KTS3YIK4YZOT3F6C3GDJUAHXWML6V3OWVPPIOAL"
+    },
+    "RCLE": {
+      "asset": "RCLE:GASREAMWK32MG6LTCLBSM35QGXV5OFRMNBKLNAST2OXHKGEPGIVLMJYQ",
+      "sac": "CA5EW5HUDKTBJGBKGJ2OYPWNKPDXSN43M6FN753KZQM26CIQFWON3VJC"
     }
   },
   "schedule": {
@@ -52,6 +56,20 @@
       "dueLedgers": [
         6147320,
         6147380
+      ],
+      "graceLedgers": 12
+    }
+  },
+  "offeringE": {
+    "principalUsdc": 100000,
+    "couponUsdc": 5000,
+    "funders": 7,
+    "schedule": {
+      "writtenAtLedger": 6155357,
+      "saleDeadline": 6158357,
+      "dueLedgers": [
+        6155507,
+        6155567
       ],
       "graceLedgers": 12
     }

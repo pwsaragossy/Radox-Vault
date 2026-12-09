@@ -139,6 +139,24 @@ const D = {
   }),
 };
 
+// Offering E: offering D again, with the first guarantee tried after investor
+// one pays (scripts/offering-e.mjs). Same shape as D; A-D are not touched.
+//   WITH_OFFERING_E=1 npx ctg deploy vault_e --source rcl-admin --network testnet --no-wire
+const withE = process.env.WITH_OFFERING_E === "1" || !!recorded.vault_e;
+const E = {
+  sale_e: contract("token_sale"),
+  settlement_e: contract("maturity_settlement"),
+  vault_e: contract("repayment_vault", {
+    dependsOn: ["sale_e", "distributor", "settlement_e"],
+    deployArgs: {
+      admin: "${source.address}",
+      sale: "${contracts.sale_e.contractId}",
+      distributor: "${contracts.distributor.contractId}",
+      settlement: "${contracts.settlement_e.contractId}",
+    },
+  }),
+};
+
 const C = {
   sale_c: contract("token_sale"),
   vault_c: contract("repayment_vault", {
@@ -163,7 +181,7 @@ const VAULT_STATE = { matcher: "matches" as const, value: "^[0-8]$" }; // a know
 const ESCROW_RAISE = { matcher: "matches" as const, value: "^\\[1," }; // get_raise: mode 1 = escrow
 const isAdmin = { matcher: "contains" as const, value: st.accounts.admin };
 const notPaused = "false";
-const smoke = (x: "a" | "b" | "c" | "d") => [
+const smoke = (x: "a" | "b" | "c" | "d" | "e") => [
   { contract: `vault_${x}`, method: "state", expect: VAULT_STATE },
   { contract: `vault_${x}`, method: "version", expect: { matcher: "matches" as const, value: "^[12]$" } }, // v1 recorded, v2 from source
   { contract: `vault_${x}`, method: "config", expect: { matcher: "contains" as const, value: st.accounts.trustee } },
@@ -175,7 +193,7 @@ const smoke = (x: "a" | "b" | "c" | "d") => [
   { contract: `sale_${x}`, method: "get_raise", expect: ESCROW_RAISE },
   { contract: `sale_${x}`, method: "get_offer", expect: { matcher: "contains" as const, value: idOf(`vault_${x}`) } }, // company = the vault
 ];
-const settlementSmoke = (x: "a" | "b" | "d") => [
+const settlementSmoke = (x: "a" | "b" | "d" | "e") => [
   { contract: `settlement_${x}`, method: "get_admin", expect: isAdmin },
   { contract: `settlement_${x}`, method: "get_paused", expect: notPaused },
 ];
@@ -195,6 +213,7 @@ export default defineConfig({
     ...B.contracts,
     ...(withC ? C : {}),
     ...(withD ? D : {}),
+    ...(withE ? E : {}),
   },
   postDeploy: [...A.postDeploy, ...B.postDeploy],
   smoke: {
@@ -204,6 +223,7 @@ export default defineConfig({
       ...smoke("a"), ...smoke("b"), ...(withC ? smoke("c") : []),
       ...settlementSmoke("a"), ...settlementSmoke("b"),
       ...(withD ? [...smoke("d"), ...settlementSmoke("d")] : []),
+      ...(withE ? [...smoke("e"), ...settlementSmoke("e")] : []),
     ],
   },
 });
