@@ -186,6 +186,11 @@ docs/               testnet runs with hashes, first and final ctg doctor, metric
 FRICTION-LOG.md     what slowed us down in Caatinga, and how we got past it
 ```
 
+Before the first publication, a local machine path was removed from two files in the Git
+history; dates, authors and messages are unchanged. What changed, and the old → new commit
+hashes that `caatinga.artifacts.json` and `docs/doctor-final.txt` still cite, are in
+[docs/history-redaction.md](docs/history-redaction.md).
+
 ## License
 
 Apache-2.0, see [LICENSE](LICENSE) and [NOTICE](NOTICE).
