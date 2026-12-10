@@ -37,7 +37,7 @@ the shape of an empty `caatinga.artifacts.json` (FRICTION-LOG #2).
 | `ctg build` | yes | all contracts, `buildFeatures` testnet |
 | `ctg deploy` | yes | full graph, `--force` (FRICTION #3), single contract `vault_c --no-wire` |
 | `ctg wire` | yes | `postDeploy` hooks of each offering |
-| `ctg smoke` | yes | 24 reads |
+| `ctg smoke` | yes | 18 reads on a fresh deploy, 40 on the recorded one (offerings A to E) |
 | `ctg upgrade` | yes | vault v1 → v2 and back, `--no-build --expected-hash` |
 | `ctg rollback` | tried | only rewrites the artifacts file (FRICTION #6) |
 | `ctg ci run` | yes | [scripts/ci.sh](../scripts/ci.sh) and the workflow |

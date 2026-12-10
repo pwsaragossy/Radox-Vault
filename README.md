@@ -43,7 +43,7 @@ grace before default, cumulative and capped at about 30 days.
 |---|---|
 | Dependency graph with `dependsOn` and `${contracts.X.contractId}` in `deployArgs` | each vault takes its sale, the distributor and its settlement in its constructor ([caatinga.config.ts](caatinga.config.ts)) |
 | `postDeploy` wiring (`ctg wire`) | `settlement.initialize`, `sale.create` with the vault as the receiving company, `vault.configure` with the terms, for each offering |
-| `smoke.reads` with `matches`, `contains` | 24 reads over all nine contracts: each vault links to its own sale, the distributor and its settlement, each sale pays into its own vault; they hold for a fresh deploy and after the full run |
+| `smoke.reads` with `matches`, `contains` | one set of reads per offering deployed, 18 for a fresh deploy (offerings A and B, 7 contracts) and 40 for the recorded one (offerings A to E, 15 contracts): each vault links to its own sale, the distributor and its settlement, each sale pays into its own vault; they hold for a fresh deploy and after the full run |
 | `ctg build` with `buildFeatures` | every contract builds with `--no-default-features --features testnet` |
 | `ctg upgrade` | vault v1 → v2 in place, same contract ID, storage intact |
 | `ctg rollback` | tried; it only rewrites the artifacts file, so the on-chain rollback is `ctg upgrade` with the saved v1 WASM ([FRICTION-LOG.md](FRICTION-LOG.md) #6) |
