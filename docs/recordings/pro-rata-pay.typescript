@@ -1,0 +1,9 @@
+^D
+### 4. Period 0 due (ledger 6176121): refusals, then the pro-rata payment
+
+- `pay_coupon_pro_rata` by rcl-admin: **refused** at ledger 6176126: `Error(Contract, #20)` (simulation, no transaction)
+- `pay_coupon_pro_rata` by rcl-admin: **refused** at ledger 6176126: `Error(Contract, #21)` (simulation, no transaction)
+- `pay_coupon_pro_rata` by rcl-inv1: **refused** at ledger 6176126: `Missing signing key for account GASREAMWK32MG6LTCLBSM35QGXV5OFRMNBKLNAST2OXHKGEPGIVLMJYQ` (simulation, no transaction)
+- `pay_coupon_pro_rata` by rcl-admin: null
+- USDC received: inv1 +3000000, inv2 +2000000 (expected 3000000 and 2000000: 0.5 USDC * 6/10 and * 4/10)
+- period_status(0): [6176121,"5000000",true]; state 3 (3 = Repaying)

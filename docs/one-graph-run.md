@@ -13,7 +13,7 @@ exactly as recorded, under `networks.testnet` in
 This run deploys **all five offerings, 15 contracts, from zero, in a single
 `ctg deploy`**, and wires every one of them with `postDeploy`. It is recorded under its
 own key, `networks["testnet-graph"]`, on the same testnet (same RPC and passphrase).
-It proves deploy, wire and smoke for the whole graph; no lifecycle was run on it.
+It proves deploy, wire and smoke for the whole graph; no lifecycle was run on it here. Later, `vault_b` was upgraded to v3 and offering B ran to its first coupon, paid pro rata: [pro-rata-run.md](pro-rata-run.md).
 
 ```bash
 SCHEDULE_KEY=scheduleGraph node scripts/schedule.mjs 2000 4000 12

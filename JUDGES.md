@@ -1,6 +1,6 @@
 # For the judges
 
-Verified on 2026-12-10 with `npm run verify` (no keys needed): 121 of 121 cited testnet
+Verified on 2026-12-10 with `npm run verify` (no keys needed): 134 of 134 cited testnet
 transactions successful, 30 of 30 deployed contracts (two deploys of the 15) running
 exactly the recorded WASM, and 3 of 3 cited mainnet transactions successful. Each claim below links to its file.
 
@@ -19,9 +19,9 @@ exactly the recorded WASM, and 3 of 3 cited mainnet transactions successful. Eac
    `maturity_settlement` (repays principal and burns the tokens).
 3. **On Stellar testnet:** 15 contracts deployed for five loans, and full loan lifecycles
    run with signed transactions; the five offerings deployed again, all 15 contracts in
-   one graph. 121
+   one graph. 134
    transaction hashes are cited in this repository.
-4. **Verified:** on 2026-12-10, `npm run verify` found 121 of 121 cited testnet
+4. **Verified:** on 2026-12-10, `npm run verify` found 134 of 134 cited testnet
    transactions successful, 30 of 30 deployed contracts (both deploys) on-chain running
    exactly the WASM recorded in `caatinga.artifacts.json`, and 3 of 3 cited mainnet transactions
    successful. Anyone can rerun it.
@@ -45,7 +45,7 @@ exactly the recorded WASM, and 3 of 3 cited mainnet transactions successful. Eac
 The repository starts with one import commit (2026-12-05) of three Radox contracts,
 byte-identical to their public source ([PRE-EXISTING.md](PRE-EXISTING.md)). Their
 contract code is not changed anywhere after that. Everything below was written during
-the hackathon, in the 44 commits that follow the license commit (2026-12-05 to 2026-12-10).
+the hackathon, in the 51 commits that follow the license commit (2026-12-05 to 2026-12-10).
 
 | New in the hackathon | Size | Where |
 |---|---|---|
@@ -53,8 +53,8 @@ the hackathon, in the 44 commits that follow the license commit (2026-12-05 to 2
 | Its unit tests, including cross-contract authorization and the pro-rata coupon | 54 tests, 1,095 lines | `contracts/repayment_vault/src/test.rs` |
 | Integration test of the four contracts together, both coupon paths | 2 tests | [integration/tests/lifecycle.rs](integration/tests/lifecycle.rs) |
 | The Caatinga graph: dependencies, 14 wiring hooks, 40 smoke reads | 292 lines | [caatinga.config.ts](caatinga.config.ts) |
-| Testnet setup, lifecycle runs, upgrade demo, TTL renewal, `verify` | 1,009 lines | [scripts/](scripts/) |
-| Every testnet deploy and run: 30 contracts, 121 cited transactions | | [docs/](docs/), [caatinga.artifacts.json](caatinga.artifacts.json) |
+| Testnet setup, lifecycle runs, upgrade demo, pro-rata run, TTL renewal, `verify` | 1,124 lines | [scripts/](scripts/) |
+| Every testnet deploy and run: 30 contracts, 134 cited transactions | | [docs/](docs/), [caatinga.artifacts.json](caatinga.artifacts.json) |
 | Friction log, 9 items, and 3 pull requests to Caatinga | | [FRICTION-LOG.md](FRICTION-LOG.md) |
 
 | Imported, unchanged | Tests | Why reuse it |
@@ -96,7 +96,9 @@ the hackathon, in the 44 commits that follow the license commit (2026-12-05 to 2
   [docs/recordings/ctg-status-smoke.typescript](docs/recordings/ctg-status-smoke.typescript).
 - **In-place upgrade.** `ctg upgrade` moved a live vault from v1 to v2 and back, same
   contract address, stored data intact, in a run of 18 transactions, none failed. File:
-  [docs/upgrade-run.md](docs/upgrade-run.md).
+  [docs/upgrade-run.md](docs/upgrade-run.md). Later, `ctg upgrade` moved `vault_b` of
+  the one-graph deploy from v2 to v3, again in place:
+  [docs/pro-rata-run.md](docs/pro-rata-run.md).
 - **CI.** `ctg ci run` runs inside [scripts/ci.sh](scripts/ci.sh) and the GitHub
   workflow [.github/workflows/ci.yml](.github/workflows/ci.yml).
 - **Doctor.** `ctg doctor` went from `blocked` on the first run to `ready` on the final
@@ -117,7 +119,9 @@ the hackathon, in the 44 commits that follow the license commit (2026-12-05 to 2
 - **Real network runs.** Every step of the loan lifecycle on testnet, with its hash:
   [docs/testnet-run.md](docs/testnet-run.md),
   [docs/testnet-run-d.md](docs/testnet-run-d.md),
-  [docs/testnet-run-e.md](docs/testnet-run-e.md). The runs also record the calls the
+  [docs/testnet-run-e.md](docs/testnet-run-e.md), and the first coupon paid pro rata by
+  vault v3, 0.3 and 0.2 USDC of a 0.5 USDC coupon to holders of 6 and 4 tokens:
+  [docs/pro-rata-run.md](docs/pro-rata-run.md). The runs also record the calls the
   contracts refused, such as releasing the money before the target was reached or by
   the wrong signer.
 - **One-command verification.** [scripts/verify.mjs](scripts/verify.mjs), result above.
@@ -136,7 +140,8 @@ the hackathon, in the 44 commits that follow the license commit (2026-12-05 to 2
   `coupon × balance / principal`, refusing a list that leaves out any token or repeats an
   address. The admin still lists the holders and triggers each payment, and keeps the
   manual `pay_coupon` for what a formula cannot express (tax withholding, a frozen
-  holder, a clawback), as the [Trust model](README.md#trust-model) states.
+  holder, a clawback), as the [Trust model](README.md#trust-model) states. Run on
+  testnet for one period: [docs/pro-rata-run.md](docs/pro-rata-run.md).
 - **The composition is the new part.** Four independent contracts become one loan that
   can be deployed, upgraded and checked as a unit, through one Caatinga graph.
 - **Relevance.** The three imported contract families already run on Stellar mainnet at

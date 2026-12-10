@@ -53,7 +53,7 @@ function call(id, source, fn, args = {}) {
 function refused(id, source, fn, args, expect) {
   const r = invoke(id, source, fn, args, "yes", true);
   if (r.ok) throw new Error(`${fn} by ${source} was expected to fail and succeeded: ${r.out}`);
-  const why = (r.err.match(/Error\(Contract, #\d+\)|Error\(Auth, \w+\)|Error\(\w+, \w+\)/) || ["error"])[0];
+  const why = (r.err.match(/Error\(Contract, #\d+\)|Error\(Auth, \w+\)|Error\(\w+, \w+\)|Missing signing key for account \w+/) || ["error"])[0];
   if (expect && !why.includes(expect)) throw new Error(`${fn} by ${source} failed with ${why}, expected ${expect}\n${r.err}`);
   out(`- \`${fn}\` by ${source}: **refused** at ledger ${latestLedger()}: \`${why}\` (simulation, no transaction)`);
 }
@@ -98,7 +98,7 @@ if (phase === "setup") {
   const both = [A.inv1, A.inv2];
   refused(vault, IDS.admin, "pay_coupon_pro_rata", { period: 0, holders: [A.inv1, A.inv1, A.inv2], fee_recipient: A.treasury, fee: "0" }, "#20");
   refused(vault, IDS.admin, "pay_coupon_pro_rata", { period: 0, holders: [A.inv1], fee_recipient: A.treasury, fee: "0" }, "#21");
-  refused(vault, IDS.inv1, "pay_coupon_pro_rata", { period: 0, holders: both, fee_recipient: A.treasury, fee: "0" }, "Auth");
+  refused(vault, IDS.inv1, "pay_coupon_pro_rata", { period: 0, holders: both, fee_recipient: A.treasury, fee: "0" }, "Missing signing key for account " + A.admin); // the CLI finds no key for the admin auth the call requires
   const u0 = both.map((h) => bal(usdc, h));
   call(vault, IDS.admin, "pay_coupon_pro_rata", { period: 0, holders: both, fee_recipient: A.treasury, fee: "0" });
   const got = both.map((h, i) => bal(usdc, h) - u0[i]);

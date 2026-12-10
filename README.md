@@ -117,7 +117,7 @@ npm run verify
 ```
 
 It confirms that every transaction hash cited in the Markdown files here and in `docs/` exists on
-testnet and succeeded (121 today), that each contract in `caatinga.artifacts.json`
+testnet and succeeded (134 today), that each contract in `caatinga.artifacts.json`
 (15 in the staged deploy, 15 in the one-graph deploy) is on-chain running the WASM the
 artifacts record (fetched and hashed, not trusted), and that the saved v1/v2/v3 vault WASM in `deploy/wasm/` is what runs where the docs say.
 Any mismatch prints ✗ and exits 1 ([scripts/verify.mjs](scripts/verify.mjs)).
@@ -133,6 +133,11 @@ All on Stellar testnet, every step a signed transaction with its hash:
   holds default back, back to v1 on-chain, which drops the extension.
   [docs/upgrade-run.md](docs/upgrade-run.md), terminal recording in
   [docs/recordings/](docs/recordings/) (replay on macOS: `script -p docs/recordings/upgrade-rollback.typescript`).
+- **Pro-rata coupon, vault v3, offering B of the one-graph deploy**: v2 → v3 by
+  `ctg upgrade`, raise of 10 USDC (6 + 4 tokens), then period 0 paid with
+  `pay_coupon_pro_rata`: the vault read both balances and paid 0.3 and 0.2 USDC of the
+  0.5 coupon. A duplicate holder (`#20`), a list missing a holder (`#21`) and the wrong
+  signer were refused. One period only. [docs/pro-rata-run.md](docs/pro-rata-run.md)
 
 Of the five vaults in the staged deploy, three run v1 on-chain: A and B were deployed
 before v2 existed, and C was rolled back to v1 at the end of the demo. D and E were
