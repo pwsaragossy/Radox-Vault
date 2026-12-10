@@ -80,4 +80,4 @@ Times are wall clock, UTC, 2026-12-06, between the failing command and the first
 - **Cost:** no time lost; every doctor run carries one ✗ per contract that is not a problem, which hides the ones that are.
 - **Got past it:** ran doctor and CI without `--strict`, and the README explains the ✗ lines.
 - **Would close it:** report bindings as skipped when no frontend is configured, and keep ✗ for configured bindings that are stale or missing.
-- **Contributed:** [Dione-b/caatinga#391](https://github.com/Dione-b/caatinga/pull/391) does exactly that in `ctg doctor` and `ctg status`, shown before and after on a testnet project.
+- **Contributed:** [Dione-b/caatinga#391](https://github.com/Dione-b/caatinga/pull/391) does exactly that in `ctg doctor` and `ctg status`, shown before and after on a testnet project. Approved and merged by the maintainer on 2026-12-10.
