@@ -108,6 +108,20 @@ Time to first deploy, commands used and skipped, and versions: [docs/metrics.md]
 `ctg status` prints a "Bindings unknown" warning for each contract: the project has no
 frontend, so no `frontend.bindingsOutput` is configured. It is expected, not an error.
 
+### Contributed back to Caatinga
+
+Three frictions from [FRICTION-LOG.md](FRICTION-LOG.md) became pull requests. The maintainer merged all three on
+2026-12-10, and they ship in `@caatinga/cli` 3.16.0 (npm tag `next`, `npm i -g @caatinga/cli@next`):
+
+| Pull request | What it changes |
+|---|---|
+| [Dione-b/caatinga#390](https://github.com/Dione-b/caatinga/pull/390) | `ctg wire --from <contract.method>` resumes wiring at the hook that failed, instead of starting again from the first one (friction 4) |
+| [Dione-b/caatinga#389](https://github.com/Dione-b/caatinga/pull/389) | `ctg invoke` prints the hash and explorer link of every submitted call (friction 5) |
+| [Dione-b/caatinga#391](https://github.com/Dione-b/caatinga/pull/391) | `ctg doctor` and `ctg status` report bindings as skipped when no frontend is configured (friction 9) |
+
+The evidence in this repo was recorded with 3.14.0, pinned in [package.json](package.json). The video was
+recorded before the merge, so it shows #389, #390 and #391 as open.
+
 ## Proof on testnet
 
 Check all of it yourself, with no keys (Node 22 and the Stellar CLI, ~35 s):

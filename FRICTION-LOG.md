@@ -43,7 +43,7 @@ Times are wall clock, UTC, 2026-12-06, between the failing command and the first
 - **Cost:** about 2.5 min (08:01:00 to 08:03:28): `ctg deploy --force` twice, 14 contracts left unused on testnet.
 - **Got past it:** `ctg deploy --force` for a clean graph. For offering C, added later, `ctg deploy vault_c --no-wire` and a script that wires it ([scripts/upgrade-demo.mjs](scripts/upgrade-demo.mjs)); D and E the same way. Once every hook's args were right, all five offerings (15 contracts, 14 hooks) deployed and wired in one `ctg deploy` with no failure on 2026-12-10 ([docs/one-graph-run.md](docs/one-graph-run.md)): the friction is about recovering from a failed hook, not about the graph's size.
 - **Would close it:** check the args of every hook before the first transaction, and add `ctg wire --from <contract.method>`.
-- **Contributed:** [Dione-b/caatinga#390](https://github.com/Dione-b/caatinga/pull/390) adds `ctg wire --from <contract.method>`, which resumes wiring at the hook that failed, and makes `ctg deploy` and `ctg wire` print that exact command, tested on testnet; checking every hook's args before the first transaction is left for a follow-up.
+- **Contributed:** [Dione-b/caatinga#390](https://github.com/Dione-b/caatinga/pull/390) adds `ctg wire --from <contract.method>`, which resumes wiring at the hook that failed, and makes `ctg deploy` and `ctg wire` print that exact command, tested on testnet; checking every hook's args before the first transaction is left for a follow-up. Merged by the maintainer on 2026-12-10, released in `@caatinga/cli` 3.16.0.
 
 ## 5. Caatinga does not report transaction hashes
 
@@ -51,7 +51,7 @@ Times are wall clock, UTC, 2026-12-06, between the failing command and the first
 - **Cost:** under 1 min (08:20:17 to 08:20:54): one extra script.
 - **Got past it:** [scripts/testnet-hashes.mjs](scripts/testnet-hashes.mjs) reads each call's hash from Horizon. An earlier version of this item said Stellar CLI 30 does not print the hash. That was wrong: it does, on standard error, and our own run script discarded it.
 - **Would close it:** print the hash after each submitted transaction and record the deploy and upgrade hashes in `caatinga.artifacts.json`.
-- **Contributed:** [Dione-b/caatinga#389](https://github.com/Dione-b/caatinga/pull/389) makes `ctg invoke` print the hash and explorer link of every submitted call (part of issue #385), tested on testnet; deploy and upgrade hashes are left for a follow-up.
+- **Contributed:** [Dione-b/caatinga#389](https://github.com/Dione-b/caatinga/pull/389) makes `ctg invoke` print the hash and explorer link of every submitted call (part of issue #385), tested on testnet; deploy and upgrade hashes are left for a follow-up. Merged by the maintainer on 2026-12-10, released in `@caatinga/cli` 3.16.0.
 
 ## 6. `ctg rollback` cannot undo an in-place upgrade
 
@@ -80,4 +80,4 @@ Times are wall clock, UTC, 2026-12-06, between the failing command and the first
 - **Cost:** no time lost; every doctor run carries one ✗ per contract that is not a problem, which hides the ones that are.
 - **Got past it:** ran doctor and CI without `--strict`, and the README explains the ✗ lines.
 - **Would close it:** report bindings as skipped when no frontend is configured, and keep ✗ for configured bindings that are stale or missing.
-- **Contributed:** [Dione-b/caatinga#391](https://github.com/Dione-b/caatinga/pull/391) does exactly that in `ctg doctor` and `ctg status`, shown before and after on a testnet project. Approved and merged by the maintainer on 2026-12-10.
+- **Contributed:** [Dione-b/caatinga#391](https://github.com/Dione-b/caatinga/pull/391) does exactly that in `ctg doctor` and `ctg status`, shown before and after on a testnet project. Approved and merged by the maintainer on 2026-12-10, released in `@caatinga/cli` 3.16.0.

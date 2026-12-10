@@ -35,8 +35,9 @@ exactly the recorded WASM, and 3 of 3 cited mainnet transactions successful. Eac
    print the hash and explorer link of each submitted transaction;
    [Dione-b/caatinga#391](https://github.com/Dione-b/caatinga/pull/391) makes `ctg doctor`
    report frontend bindings as skipped, not failed, when no frontend is configured, as
-   Caatinga's own docs call it optional. **#391 was approved and merged by the Caatinga
-   maintainer on 2026-12-10**; #389 and #390 have his review comments.
+   Caatinga's own docs call it optional. **The Caatinga maintainer merged all three on
+   2026-12-10, and they ship in `@caatinga/cli` 3.16.0** (npm tag `next`). The video was recorded
+   before the merge and shows them as open.
 7. **Production-grade origin:** three of the four contract families already run on
    Stellar mainnet at Radox (versions differ: `token_sale` is v8 here, v7 on mainnet),
    tracked with Caatinga. The fourth, the vault, is new.
@@ -166,7 +167,7 @@ the hackathon, in the 51 commits that follow the license commit (2026-12-05 to 2
 - Three items became pull requests to Caatinga: item 4 →
   [#390](https://github.com/Dione-b/caatinga/pull/390), item 5 →
   [#389](https://github.com/Dione-b/caatinga/pull/389), item 9 →
-  [#391](https://github.com/Dione-b/caatinga/pull/391) (merged by the maintainer on 2026-12-10).
+  [#391](https://github.com/Dione-b/caatinga/pull/391) (all three merged by the maintainer on 2026-12-10, released in 3.16.0).
 
 ## Questions a careful reviewer may ask
 
