@@ -30,10 +30,13 @@ jobs:
         run: |
           rustup toolchain install 1.91.1 --profile minimal --target wasm32v1-none,wasm32-unknown-unknown
           rustup default 1.91.1
-      - name: Stellar CLI 30.0.1 (from source; system libraries it links)
+      - name: Stellar CLI 30.0.1 (from source; system libraries it links; it needs Rust 1.93+ to build, the contracts stay on 1.91.1)
         run: |
           sudo apt-get update && sudo apt-get install -y libudev-dev libdbus-1-dev pkg-config
-          command -v stellar >/dev/null || cargo install --locked stellar-cli@30.0.1
+          command -v stellar >/dev/null || {
+            rustup toolchain install 1.93.0 --profile minimal
+            cargo +1.93.0 install --locked stellar-cli@30.0.1
+          }
       - name: Node dependencies (exact lockfile, no install scripts)
         run: npm ci --ignore-scripts
       - name: Throwaway testnet identity for the smoke reads
