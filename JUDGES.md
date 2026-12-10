@@ -34,6 +34,23 @@ and 3 of 3 cited mainnet transactions successful. Each claim below links to its 
    Stellar mainnet at Radox (versions differ: `token_sale` is v8 here, v7 on mainnet),
    tracked with Caatinga. The fourth, the vault, is new.
 
+## Track rules and deliverables, one by one
+
+| The track asks for | Where it is |
+|---|---|
+| At least three contracts with real cross-contract calls | four: the vault calls the sale (`get_raise`), the distributor (`distribute`) and the settlement (`deposit`), which move USDC out of the vault ([README → Architecture](README.md#architecture)) |
+| Deployment order and wiring in the Caatinga configuration | `dependsOn`, `${contracts.X.contractId}` and `postDeploy` in [caatinga.config.ts](caatinga.config.ts) |
+| Caatinga's multi-contract deployment and `ctg wire` | [README → How Caatinga is used](README.md#how-caatinga-is-used), [docs/metrics.md](docs/metrics.md) |
+| Tests covering cross-contract authorization | [README → Composability risks](README.md#composability-risks) names them: `pay_coupon_with_only_the_admin_signing`, `only_the_borrower_pays_in_and_must_sign_the_vault_call` and the per-role tests in `contracts/repayment_vault/src/test.rs`, plus [integration/tests/lifecycle.rs](integration/tests/lifecycle.rs) |
+| Composability risks, including dependency upgrades and reentrancy | [README → Composability risks](README.md#composability-risks) |
+| Public GitHub repository | this one, Apache-2.0 |
+| Smart contract architecture diagram | [README → Architecture](README.md#architecture): money flow and the Caatinga build graph |
+| `caatinga.config.ts` and generated deployment artifacts | [caatinga.config.ts](caatinga.config.ts), [caatinga.artifacts.json](caatinga.artifacts.json) |
+| Reproducible clean deployment procedure | [README → Run it from zero](README.md#run-it-from-zero) |
+| Testnet demonstration with consistent `ctg status` output | [docs/recordings/ctg-status-smoke.typescript](docs/recordings/ctg-status-smoke.typescript), and `npm run verify` above |
+| Demo video, at most 3 minutes | linked in the submission |
+| Caatinga friction log | [FRICTION-LOG.md](FRICTION-LOG.md) |
+
 ## Criterion 1: Caatinga use (30 points)
 
 - **Dependency graph.** Each vault depends on its sale, the distributor and its

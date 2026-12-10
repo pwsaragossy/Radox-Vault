@@ -43,6 +43,44 @@ Vault states: `0` Raising → `1` Funded → `2` Disbursed → `3` Repaying →
 if the raise fails). v2 adds `extend_grace`: the trustee can grant a period more
 grace before default, cumulative and capped at about 30 days.
 
+## Architecture
+
+Money flow and cross-contract calls, for one offering. Solid arrows move USDC or
+tokens; dashed arrows are reads.
+
+```mermaid
+flowchart LR
+  inv([Investors]) -- "buy: USDC" --> sale[token_sale]
+  sale -- "on close: the raise<br/>(company = vault)" --> vault[repayment_vault]
+  vault -. "sync_raise reads<br/>the sale state" .-> sale
+  trustee([Trustee]) -- "disburse" --> vault
+  vault -- "USDC, only to the borrower" --> bor([Borrower])
+  bor -- "pay_in (signs the vault call)" --> vault
+  vault -- "pay_coupon → distribute<br/>(pre-authorized transfers)" --> dist[yield_distributor]
+  dist -- "coupon by holdings" --> hold([Token holders])
+  vault -- "mature or recover → deposit<br/>(pre-authorized transfer)" --> settle[maturity_settlement]
+  settle -- "settle_batch: principal,<br/>tokens burned" --> hold
+```
+
+How Caatinga builds it ([caatinga.config.ts](caatinga.config.ts)):
+
+```mermaid
+flowchart LR
+  dist[distributor<br/>shared] --> vault[vault_x]
+  sale[sale_x] --> vault
+  settle[settlement_x] --> vault
+  vault --> w1["postDeploy 1<br/>settlement_x.initialize"]
+  w1 --> w2["postDeploy 2<br/>sale_x.create(company = vault_x)"]
+  w2 --> w3["postDeploy 3<br/>vault_x.configure(terms)"]
+  w3 --> smoke["smoke.reads<br/>vault_x.links, sale_x.get_raise, ..."]
+```
+
+Each vault takes its sale, the distributor and its settlement in its constructor
+(`dependsOn` and `${contracts.X.contractId}`), so Caatinga deploys those first and
+no contract ID is copied by hand. Offerings A and B are deployed and wired this
+way; C, D and E were added one vault at a time and wired by script
+([FRICTION-LOG.md](FRICTION-LOG.md) #4).
+
 ## How Caatinga is used
 
 | Caatinga feature | Where |
@@ -176,6 +214,16 @@ distributor admin can pause and upgrade it; a paused distributor stops coupons,
 and therefore maturity. The security token's issuer can claw back any holder's
 tokens, and `settle_batch` refuses to pay an address with none. In the testnet
 deploy all of these admins, and the issuer, are one key.
+
+## Composability risks
+
+| Risk | What happens here | What limits it |
+|---|---|---|
+| **Dependency upgrades** | All four contracts can be upgraded in place by their admin (`upgrade` in each). The vault keeps the sale, distributor and settlement addresses it got in its constructor and has no way to change them. An upgrade keeps the address, so the vault keeps calling it; if new code changes `distribute`, `deposit` or `get_raise`, or the transfers they make, the vault's calls fail and only an upgrade of the vault can follow. | Upgrades are in-place, so no link breaks by address. After an upgrade, `ctg smoke` re-reads every link (`vault_x.links`, `sale_x.get_raise`, ...). The vault's own upgrade was exercised on testnet (v1 → v2 → v1, same address, storage intact: [docs/upgrade-run.md](docs/upgrade-run.md)). `ctg doctor` flags a vault whose deployed WASM differs from source. |
+| **One shared distributor** | Every offering pays coupons through the same `yield_distributor`. | Its pause or upgrade reaches every vault at once; stated in the [Trust model](#trust-model). |
+| **Reentrancy** | The vault calls the sale, the distributor, the settlement and the USDC contract. | The Soroban host blocks reentrant calls, direct or indirect ([Stellar smart-contract security guide](https://github.com/stellar/stellar-dev-skill/blob/40801dbb526ba3f53faa5fc73daef5efc9ce9f9e/skills/smart-contracts/security.md#what-the-platform-rules-out)). The vault also writes its state before every external call (checks-effects-interactions: `disburse`, `pay_coupon`, `mature`, `recover`), so a failed call reverts the whole transaction with no half-written state. |
+| **Cross-contract authorization** | The distributor and the settlement move USDC out of the vault one call below the vault's own. | The vault pre-authorizes exactly those transfers, per recipient and amount, with `authorize_as_current_contract`; no other contract can move the vault's USDC. Tests: `pay_coupon_with_only_the_admin_signing` (the admin signs only the vault call, and the distributor's transfers still go through), `only_the_borrower_pays_in_and_must_sign_the_vault_call` (a signature on the USDC transfer alone is refused), `only_the_admin_pays_a_coupon`, `only_the_admin_matures`, `only_the_trustee_recovers`, and the four-contract test [integration/tests/lifecycle.rs](integration/tests/lifecycle.rs). |
+| **Trust in the admins** | Upgrades, payout splits and `withdraw` are admin powers. | Deliberate for a security token (freeze, clawback, upgrade when rules change); every power is listed in the [Trust model](#trust-model). |
 
 ## Known limits
 
