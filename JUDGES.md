@@ -10,14 +10,16 @@ exactly the recorded WASM, and 3 of 3 cited mainnet transactions successful. Eac
    offerings, **15 contracts, deploy and wire as one graph with a single `ctg deploy`**:
    15 deployed, 14 `postDeploy` hooks applied, `ctg smoke` 40 reads passed, recorded on
    2026-12-10 ([docs/one-graph-run.md](docs/one-graph-run.md)). The lifecycle runs
-   happened on an earlier, staged deploy of the same 15 (A and B as one graph, then C, D
+   happened on an earlier, staged deploy of the same five offerings, with other contract
+   IDs (A and B as one graph, then C, D
    and E added one vault at a time and wired by script, FRICTION-LOG item 4); both
    deploys are in `caatinga.artifacts.json` and both are checked by `npm run verify`.
 2. **The four contracts:** `token_sale` (investors buy in), `repayment_vault` (holds the
    money and enforces the loan's rules), `yield_distributor` (pays interest) and
    `maturity_settlement` (repays principal and burns the tokens).
 3. **On Stellar testnet:** 15 contracts deployed for five loans, and full loan lifecycles
-   run with signed transactions; the same 15 deployed again in one graph. 121
+   run with signed transactions; the five offerings deployed again, all 15 contracts in
+   one graph. 121
    transaction hashes are cited in this repository.
 4. **Verified:** on 2026-12-10, `npm run verify` found 121 of 121 cited testnet
    transactions successful, 30 of 30 deployed contracts (both deploys) on-chain running
@@ -67,7 +69,7 @@ exactly the recorded WASM, and 3 of 3 cited mainnet transactions successful. Eac
   ([docs/one-graph-run.md](docs/one-graph-run.md)); in the staged deploy only A and B
   were wired by hooks, C, D and E by script. File:
   [caatinga.config.ts](caatinga.config.ts).
-- **Smoke reads.** 18 reads on a fresh deploy and 40 on the recorded one; each checks
+- **Smoke reads.** 18 reads on a fresh deploy of A and B and 40 on each recorded 15-contract deploy; each checks
   that one contract points to the right other contract. Files:
   [docs/metrics.md](docs/metrics.md),
   [docs/recordings/ctg-status-smoke.typescript](docs/recordings/ctg-status-smoke.typescript).
@@ -148,5 +150,5 @@ exactly the recorded WASM, and 3 of 3 cited mainnet transactions successful. Eac
   the artifacts file, so the on-chain rollback was done with `ctg upgrade` and the saved
   v1 WASM. Reported as item 6 of [FRICTION-LOG.md](FRICTION-LOG.md).
 - **Why does the final doctor show ✗ lines?** They are expected: frontend bindings are
-  not configured because there is no frontend, and the recorded vaults run v1 while the
-  source is v2. The final status is `ready`.
+  not configured because there is no frontend, and vaults A, B and C of the staged deploy
+  run v1 while the source is v2. The final status is `ready`.

@@ -45,7 +45,7 @@ the shape of an empty `caatinga.artifacts.json` (FRICTION-LOG #2).
 | `ctg read`, `ctg inspect` | tried | read-only, on `vault_a`, while measuring; both work |
 | `ctg init` | tried | throwaway folder only (see above) |
 | `ctg invoke` | tried | once on 2026-12-07 (`distributor.extend_ttl`, simulated only); the run scripts call `stellar contract invoke` directly |
-| `ctg regression` | no | it deploys what changed: the local vault is v2 and the recorded vaults are v1, so it would redeploy them and replace the recorded proof |
+| `ctg regression` | no | it deploys what changed: the local vault is v2 and vaults A–C of the staged deploy are v1, so it would redeploy them and replace the recorded proof |
 | `ctg generate`, `ctg sync-env` | no | no frontend in this project |
 | `ctg identity` | no | CI generates a throwaway read-only identity instead of exporting one |
 | `ctg estimate`, `ctg migrate`, `ctg zk`, `ctg dev` | no | not needed (`dev` is reserved in this version) |

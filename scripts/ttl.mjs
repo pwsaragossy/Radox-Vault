@@ -1,7 +1,8 @@
 #!/usr/bin/env node
-// Shows, and with --extend renews, the time to live of the recorded testnet
-// deploy: every contract instance in caatinga.artifacts.json, the two security
-// token SACs and every WASM they run (plus the saved vault v1 and v2).
+// Shows, and with --extend renews, the time to live of both recorded testnet
+// deploys (staged "testnet" and one-graph "testnet-graph"): every contract
+// instance in caatinga.artifacts.json, the security token SACs and every WASM
+// they run (plus the saved vault v1 and v2).
 // Anyone can pay for an extension: no rights on the contracts are needed.
 //
 //   node scripts/ttl.mjs
@@ -23,7 +24,9 @@ function stellar(args) {
 }
 
 const read = (path) => JSON.parse(readFileSync(path, "utf8"));
-const contracts = read("caatinga.artifacts.json").networks.testnet.contracts;
+const networks = read("caatinga.artifacts.json").networks;
+const graph = Object.entries(networks["testnet-graph"]?.contracts ?? {}).map(([n, c]) => [`graph/${n}`, c]);
+const contracts = { ...networks.testnet.contracts, ...Object.fromEntries(graph) };
 const { assets } = read("deploy/testnet.json");
 const saved = (v) => createHash("sha256").update(readFileSync(`deploy/wasm/repayment_vault_${v}.wasm`)).digest("hex");
 
@@ -39,7 +42,7 @@ const code = (name, hash) => ({
 });
 
 const wasms = new Map();
-for (const [name, c] of Object.entries(contracts)) wasms.set(c.wasmHash, `code of ${name.replace(/_[abc]$/, "")}`);
+for (const [name, c] of Object.entries(contracts)) if (!wasms.has(c.wasmHash)) wasms.set(c.wasmHash, `code of ${name.replace(/_[a-e]$/, "")}`);
 wasms.set(saved("v1"), "code of vault v1");
 wasms.set(saved("v2"), "code of vault v2");
 
