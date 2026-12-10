@@ -47,7 +47,7 @@ and 3 of 3 cited mainnet transactions successful. Each claim below links to its 
 | Smart contract architecture diagram | [README → Architecture](README.md#architecture): money flow and the Caatinga build graph |
 | `caatinga.config.ts` and generated deployment artifacts | [caatinga.config.ts](caatinga.config.ts), [caatinga.artifacts.json](caatinga.artifacts.json) |
 | Reproducible clean deployment procedure | [README → Run it from zero](README.md#run-it-from-zero) |
-| Testnet demonstration with consistent `ctg status` output | [docs/recordings/ctg-status-smoke.typescript](docs/recordings/ctg-status-smoke.typescript), and `npm run verify` above |
+| Testnet demonstration with consistent `ctg status` output | [docs/recordings/ctg-status-smoke.typescript](docs/recordings/ctg-status-smoke.typescript), recorded 2026-12-10: `ctg status` lists all 15 contracts in the artifacts, `ctg smoke` passes 40 reads; and `npm run verify` above |
 | Demo video, at most 3 minutes | linked in the submission |
 | Caatinga friction log | [FRICTION-LOG.md](FRICTION-LOG.md) |
 
