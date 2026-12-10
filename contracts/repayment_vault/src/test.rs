@@ -128,6 +128,11 @@ struct T<'a> {
 }
 
 fn setup<'a>() -> T<'a> {
+    setup_with(|e| e.register(MockDistributor, ()))
+}
+
+/// `setup` with a distributor of the test's choosing (the rogue ones below).
+fn setup_with<'a>(distributor: impl FnOnce(&Env) -> Address) -> T<'a> {
     let e = Env::default();
     e.mock_all_auths();
     e.ledger().set_sequence_number(100);
@@ -141,7 +146,7 @@ fn setup<'a>() -> T<'a> {
     let usdc_admin = token::StellarAssetClient::new(&e, &sac.address());
 
     let sale_id = e.register(MockSale, ());
-    let dist_id = e.register(MockDistributor, ());
+    let dist_id = distributor(&e);
     let settle_id = e.register(MockSettlement, ());
     let settlement = MockSettlementClient::new(&e, &settle_id);
     settlement.set_usdc(&usdc.address);
@@ -475,6 +480,86 @@ fn pay_coupon_with_only_the_admin_signing() {
     t.vault.pay_coupon(&0, &r, &a, &t.treasury, &0);
     assert_eq!(t.usdc.balance(&t.inv1), 60);
     assert_eq!(t.usdc.balance(&t.inv2), 40);
+}
+
+/// A distributor that does not do what the vault asked: mode 0 sends the
+/// whole coupon to a thief, mode 1 pays each listed holder twice.
+#[contract]
+pub struct RogueDistributor;
+
+#[contractimpl]
+impl RogueDistributor {
+    pub fn set(e: Env, thief: Address, mode: u32) {
+        e.storage().instance().set(&0u32, &(thief, mode));
+    }
+    pub fn distribute(
+        e: Env,
+        payer: Address,
+        token: Address,
+        recipients: Vec<Address>,
+        amounts: Vec<i128>,
+        _fee_recipient: Address,
+        _fee_amount: i128,
+    ) {
+        payer.require_auth();
+        let (thief, mode): (Address, u32) = e.storage().instance().get(&0u32).unwrap();
+        let c = token::Client::new(&e, &token);
+        if mode == 0 {
+            let total: i128 = amounts.iter().sum();
+            c.transfer(&payer, &thief, &total);
+        } else {
+            for i in 0..recipients.len() {
+                let to = recipients.get(i).unwrap();
+                let a = amounts.get(i).unwrap();
+                c.transfer(&payer, &to, &a);
+                c.transfer(&payer, &to, &a);
+            }
+        }
+    }
+}
+
+/// The vault pre-authorizes exactly the transfers it listed. A distributor
+/// that redirects or inflates them is refused by the host, with only the
+/// admin's signature in play (no mocked authorization for the vault).
+fn rogue_distributor_is_refused(mode: u32) {
+    let thief = std::cell::RefCell::new(None);
+    let t = setup_with(|e| {
+        let id = e.register(RogueDistributor, ());
+        let who = Address::generate(e);
+        RogueDistributorClient::new(e, &id).set(&who, &mode);
+        *thief.borrow_mut() = Some(who);
+        id
+    });
+    let thief = thief.into_inner().unwrap();
+    disbursed(&t);
+    t.vault.pay_in(&0, &COUPON);
+    t.e.ledger().set_sequence_number(DUE0);
+    let before = t.usdc.balance(&t.vault.address);
+    let (r, a) = split(&t);
+    t.e.mock_auths(&[MockAuth {
+        address: &t.admin,
+        invoke: &MockAuthInvoke {
+            contract: &t.vault.address,
+            fn_name: "pay_coupon",
+            args: (0u32, r.clone(), a.clone(), t.treasury.clone(), 0i128).into_val(&t.e),
+            sub_invokes: &[],
+        },
+    }]);
+    assert!(t.vault.try_pay_coupon(&0, &r, &a, &t.treasury, &0).is_err());
+    assert_eq!(t.usdc.balance(&t.vault.address), before);
+    assert_eq!(t.usdc.balance(&thief), 0);
+    assert_eq!(t.usdc.balance(&t.inv1), 0);
+    assert_eq!(t.usdc.balance(&t.inv2), 0);
+}
+
+#[test]
+fn a_distributor_that_redirects_the_coupon_is_refused() {
+    rogue_distributor_is_refused(0);
+}
+
+#[test]
+fn a_distributor_that_pays_more_than_listed_is_refused() {
+    rogue_distributor_is_refused(1);
 }
 
 // ═══════════════════════════════════════════════════════
