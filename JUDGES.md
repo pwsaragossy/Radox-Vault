@@ -1,0 +1,127 @@
+# For the judges
+
+Verified on 2026-12-10 with `npm run verify` (no keys needed): 92 of 92 cited testnet
+transactions successful, 15 of 15 deployed contracts running exactly the recorded WASM,
+and 3 of 3 cited mainnet transactions successful. Each claim below links to its file.
+
+## Summary
+
+1. **Track: Multi-Contract & Composable DeFi.** Four contracts work together. Offerings
+   A and B (seven contracts) deploy and wire as one graph with one `ctg deploy`; C, D and
+   E were added one vault at a time with `ctg deploy vault_x --no-wire` and wired by script
+   (FRICTION-LOG item 4 explains why).
+2. **The four contracts:** `token_sale` (investors buy in), `repayment_vault` (holds the
+   money and enforces the loan's rules), `yield_distributor` (pays interest) and
+   `maturity_settlement` (repays principal and burns the tokens).
+3. **On Stellar testnet:** 15 contracts deployed for five loans, and full loan lifecycles
+   run with signed transactions. 92 transaction hashes are cited in this repository.
+4. **Verified:** on 2026-12-10, `npm run verify` found 92 of 92 cited testnet
+   transactions successful, 15 of 15 deployed contracts on-chain running exactly the
+   WASM recorded in `caatinga.artifacts.json`, and 3 of 3 cited mainnet transactions
+   successful. Anyone can rerun it.
+5. **Caatinga is used across the whole lifecycle:** build, dependency graph, wiring,
+   smoke reads, in-place upgrade, CI, doctor and status.
+6. **We contributed back to Caatinga: three pull requests, each from a friction we hit.**
+   [Dione-b/caatinga#390](https://github.com/Dione-b/caatinga/pull/390) adds
+   `ctg wire --from`, so a wire that fails halfway resumes at the failed hook instead of
+   restarting from hook 1 (proved on testnet);
+   [Dione-b/caatinga#389](https://github.com/Dione-b/caatinga/pull/389) makes `ctg invoke`
+   print the hash and explorer link of each submitted transaction;
+   [Dione-b/caatinga#391](https://github.com/Dione-b/caatinga/pull/391) makes `ctg doctor`
+   report frontend bindings as skipped, not failed, when no frontend is configured, as
+   Caatinga's own docs call it optional.
+7. **Production-grade origin:** three of the four contract families already run on
+   Stellar mainnet at Radox (versions differ: `token_sale` is v8 here, v7 on mainnet),
+   tracked with Caatinga. The fourth, the vault, is new.
+
+## Criterion 1: Caatinga use (30 points)
+
+- **Dependency graph.** Each vault depends on its sale, the distributor and its
+  settlement; Caatinga deploys them in that order and passes each contract ID into the
+  next constructor with `dependsOn` and `${contracts.X.contractId}`. File:
+  [caatinga.config.ts](caatinga.config.ts).
+- **Wiring after deploy.** `postDeploy` hooks initialize each settlement, create each
+  sale with the vault as the receiver of the money, and configure each vault's loan
+  terms (offerings A and B; C, D and E were wired by script). File:
+  [caatinga.config.ts](caatinga.config.ts).
+- **Smoke reads.** 18 reads on a fresh deploy and 40 on the recorded one; each checks
+  that one contract points to the right other contract. Files:
+  [docs/metrics.md](docs/metrics.md),
+  [docs/recordings/ctg-status-smoke.typescript](docs/recordings/ctg-status-smoke.typescript).
+- **In-place upgrade.** `ctg upgrade` moved a live vault from v1 to v2 and back, same
+  contract address, stored data intact, in a run of 18 transactions, none failed. File:
+  [docs/upgrade-run.md](docs/upgrade-run.md).
+- **CI.** `ctg ci run` runs inside [scripts/ci.sh](scripts/ci.sh) and the GitHub
+  workflow [.github/workflows/ci.yml](.github/workflows/ci.yml).
+- **Doctor.** `ctg doctor` went from `blocked` on the first run to `ready` on the final
+  run. Files: [docs/doctor-first.txt](docs/doctor-first.txt),
+  [docs/doctor-final.txt](docs/doctor-final.txt).
+- **Speed.** About 47 minutes from the start of work to the first deploy transaction,
+  and about 4 more minutes to the full graph of offerings A and B (seven contracts). File: [docs/metrics.md](docs/metrics.md).
+
+## Criterion 2: Technical quality (25 points)
+
+- **Tests.** 44 unit tests for the new vault and 284 tests for the three imported
+  contracts, all passing. Integration test of the four contracts together:
+  [integration/tests/lifecycle.rs](integration/tests/lifecycle.rs).
+- **Real network runs.** Every step of the loan lifecycle on testnet, with its hash:
+  [docs/testnet-run.md](docs/testnet-run.md),
+  [docs/testnet-run-d.md](docs/testnet-run-d.md),
+  [docs/testnet-run-e.md](docs/testnet-run-e.md). The runs also record the calls the
+  contracts refused, such as releasing the money before the target was reached or by
+  the wrong signer.
+- **One-command verification.** [scripts/verify.mjs](scripts/verify.mjs), result above.
+- **Honest limits.** The trust model and the known limits are written in the README,
+  not hidden: [README → Trust model](README.md#trust-model),
+  [README → Known limits](README.md#known-limits).
+
+## Criterion 3: Innovation and relevance (20 points)
+
+- **The problem.** In a private loan, someone has to hold the investors' money between
+  the raise and the payments. Here a contract holds it, on a public network.
+- **What the vault enforces.** The order of events and who may trigger each: only the
+  trustee releases the money, only to the borrower, and only after the target closed.
+  Who is paid how much is set by the admin and checked only in total, as the
+  [Trust model](README.md#trust-model) states.
+- **The composition is the new part.** Four independent contracts become one loan that
+  can be deployed, upgraded and checked as a unit, through one Caatinga graph.
+- **Relevance.** The three imported contract families already run on Stellar mainnet at
+  Radox: [PRE-EXISTING.md → Already in production](PRE-EXISTING.md#already-in-production).
+
+## Criterion 4: Demo and documentation (15 points)
+
+- **What the video shows** (under 3 minutes): the four contracts and how Caatinga
+  deploys and connects them; one loan of 100,000 USDC on testnet from raise to
+  repayment, with the transaction hashes on screen (from
+  [docs/testnet-run-d.md](docs/testnet-run-d.md)); the vault upgrade; the CI run; and
+  the pull request sent to Caatinga. Its terminal scenes are real recordings, kept in
+  [docs/recordings/](docs/recordings/).
+- **Run it yourself:** [README → Run it from zero](README.md#run-it-from-zero).
+- **Numbers:** [docs/metrics.md](docs/metrics.md).
+
+## Criterion 5: Friction log (10 points)
+
+- [FRICTION-LOG.md](FRICTION-LOG.md) has 9 items. Each one says what blocked us, what it
+  cost, how we got past it, and the fix we propose for Caatinga.
+- Three items became pull requests to Caatinga: item 4 →
+  [#390](https://github.com/Dione-b/caatinga/pull/390), item 5 →
+  [#389](https://github.com/Dione-b/caatinga/pull/389), item 9 →
+  [#391](https://github.com/Dione-b/caatinga/pull/391).
+
+## Questions a careful reviewer may ask
+
+- **Did the project exist before the hackathon?** Partly, and it is declared. Three
+  contracts are imported from Radox with their source unchanged; only their
+  `rust-toolchain.toml` was raised to match the new contract. New in the hackathon: the
+  vault, the Caatinga graph and wiring, the integration test, every script and every
+  testnet run. Details: [PRE-EXISTING.md](PRE-EXISTING.md).
+- **Was the Git history changed?** Once, before publication, only to remove a local
+  machine path from two documentation files. No contract, test or deploy record
+  changed. Every old and new commit hash is listed in
+  [docs/history-redaction.md](docs/history-redaction.md).
+- **Does `ctg rollback` undo the upgrade?** No. It restores an earlier contract ID in
+  the artifacts file, so the on-chain rollback was done with `ctg upgrade` and the saved
+  v1 WASM. Reported as item 6 of [FRICTION-LOG.md](FRICTION-LOG.md).
+- **Why does the final doctor show ✗ lines?** They are expected: frontend bindings are
+  not configured because there is no frontend, and the recorded vaults run v1 while the
+  source is v2. The final status is `ready`.

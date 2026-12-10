@@ -14,6 +14,7 @@ Times are wall clock, UTC, 2026-12-06, between the failing command and the first
 | 6 | `ctg rollback` after an in-place upgrade | no failed command; under 3 min to prepare another route |
 | 7 | one smoke for a fresh and a used deploy | under 1 min, 1 failed `ctg ci run` |
 | 8 | `ctg ci run --source` not passed to doctor | no time lost |
+| 9 | optional frontend reported as a failure | no time lost; doctor never reads clean |
 
 ## 1. The version warning repeats on every call
 
@@ -42,6 +43,7 @@ Times are wall clock, UTC, 2026-12-06, between the failing command and the first
 - **Cost:** about 2.5 min (08:01:00 to 08:03:28): `ctg deploy --force` twice, 14 contracts left unused on testnet.
 - **Got past it:** `ctg deploy --force` for a clean graph. For offering C, added later, `ctg deploy vault_c --no-wire` and a script that wires it ([scripts/upgrade-demo.mjs](scripts/upgrade-demo.mjs)).
 - **Would close it:** check the args of every hook before the first transaction, and add `ctg wire --from <contract.method>`.
+- **Contributed:** [Dione-b/caatinga#390](https://github.com/Dione-b/caatinga/pull/390) adds `ctg wire --from <contract.method>`, which resumes wiring at the hook that failed, and makes `ctg deploy` and `ctg wire` print that exact command, tested on testnet; checking every hook's args before the first transaction is left for a follow-up.
 
 ## 5. Caatinga does not report transaction hashes
 
@@ -71,3 +73,11 @@ Times are wall clock, UTC, 2026-12-06, between the failing command and the first
 - **Cost:** no time.
 - **Got past it:** the standalone `ctg doctor --source rcl-admin` checks the identity ([docs/doctor-final.txt](docs/doctor-final.txt)).
 - **Would close it:** pass `--source` to the doctor step.
+
+## 9. An optional frontend is reported as a failure
+
+- **Blocked:** nothing ran differently, but `ctg doctor` can never read clean for this project. Caatinga's own config docs mark `frontend` as optional, and this project has no frontend on purpose. Still, doctor prints `✗ <contract> — bindings unknown (frontend bindings are not configured)` for every contract ([docs/doctor-final.txt](docs/doctor-final.txt)), `ctg status` warns once per contract, and `--strict` (also `ctg ci run --strict`) fails on it.
+- **Cost:** no time lost; every doctor run carries one ✗ per contract that is not a problem, which hides the ones that are.
+- **Got past it:** ran doctor and CI without `--strict`, and the README explains the ✗ lines.
+- **Would close it:** report bindings as skipped when no frontend is configured, and keep ✗ for configured bindings that are stale or missing.
+- **Contributed:** [Dione-b/caatinga#391](https://github.com/Dione-b/caatinga/pull/391) does exactly that in `ctg doctor` and `ctg status`, shown before and after on a testnet project.

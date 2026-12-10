@@ -1,5 +1,7 @@
 # Radox-Vault
 
+**Judges: start at [JUDGES.md](JUDGES.md)**: every criterion answered with its evidence, and `npm run verify` to check all of it on Stellar.
+
 A private-credit offering on Soroban, from raise to repayment or default, with
 four contracts that [Caatinga](https://github.com/Dione-b/caatinga) builds,
 deploys, wires, smoke-tests, upgrades and checks in CI.
