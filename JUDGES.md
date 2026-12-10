@@ -50,7 +50,7 @@ the hackathon, in the 44 commits that follow the license commit (2026-12-05 to 2
 | New in the hackathon | Size | Where |
 |---|---|---|
 | `repayment_vault`, the contract that composes the other three (v3) | 808 lines | [contracts/repayment_vault/src/lib.rs](contracts/repayment_vault/src/lib.rs) |
-| Its unit tests, including cross-contract authorization and the pro-rata coupon | 51 tests, 1,052 lines | `contracts/repayment_vault/src/test.rs` |
+| Its unit tests, including cross-contract authorization and the pro-rata coupon | 54 tests, 1095 lines | `contracts/repayment_vault/src/test.rs` |
 | Integration test of the four contracts together, both coupon paths | 2 tests | [integration/tests/lifecycle.rs](integration/tests/lifecycle.rs) |
 | The Caatinga graph: dependencies, 14 wiring hooks, 40 smoke reads | 292 lines | [caatinga.config.ts](caatinga.config.ts) |
 | Testnet setup, lifecycle runs, upgrade demo, TTL renewal, `verify` | 1,009 lines | [scripts/](scripts/) |
@@ -109,7 +109,7 @@ the hackathon, in the 44 commits that follow the license commit (2026-12-05 to 2
 
 ## Criterion 2: Technical quality (25 points)
 
-- **Tests.** 51 unit tests for the new vault and 284 tests for the three imported
+- **Tests.** 54 unit tests for the new vault and 284 tests for the three imported
   contracts, all passing. Integration test of the four contracts together, where period 0
   is paid with the admin's split and period 1 with the split the vault computes from the
   real sale's token balances:

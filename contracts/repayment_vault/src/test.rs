@@ -27,7 +27,9 @@ impl MockSale {
     pub fn set_token(e: Env, token: Address) {
         e.storage().instance().set(&1u32, &token);
     }
-    /// Only `sell_token` matters to the vault; the rest is filler.
+    /// Only `sell_token` matters to the vault; the rest is filler. This returns
+    /// the vault's own mirror of `Offer`, so a mismatch with token_sale's real
+    /// struct shows up only in integration/tests/lifecycle.rs (real sale WASM).
     pub fn get_offer(e: Env) -> Offer {
         let t: Address = e.storage().instance().get(&1u32).unwrap();
         let me = e.current_contract_address();
@@ -1049,4 +1051,45 @@ fn only_the_admin_pays_a_pro_rata_coupon() {
     t.vault.pay_coupon_pro_rata(&0, &both, &t.treasury, &0);
     assert_eq!(t.usdc.balance(&t.inv1), 60);
     assert_eq!(t.usdc.balance(&t.inv2), 40);
+}
+
+#[test]
+fn pro_rata_pays_the_fee_on_top() {
+    let t = setup();
+    disbursed(&t);
+    holdings(&t, &[(&t.inv1, 600), (&t.inv2, 400)]);
+    t.usdc_admin.mint(&t.vault.address, &10); // the fee comes out of the vault balance
+    t.e.ledger().set_sequence_number(DUE0);
+    t.vault.pay_coupon_pro_rata(&0, &vec![&t.e, t.inv1.clone(), t.inv2.clone()], &t.treasury, &10);
+    assert_eq!(t.usdc.balance(&t.inv1), 60);
+    assert_eq!(t.usdc.balance(&t.inv2), 40);
+    assert_eq!(t.usdc.balance(&t.treasury), 10);
+    assert_eq!(t.usdc.balance(&t.vault.address), 0);
+}
+
+#[test]
+fn pro_rata_skips_a_holder_whose_share_rounds_to_zero() {
+    let t = setup();
+    disbursed(&t);
+    let dust = Address::generate(&t.e);
+    holdings(&t, &[(&t.inv1, 999), (&dust, 1)]);
+    t.e.ledger().set_sequence_number(DUE0);
+    // 100 * 999 / 1000 = 99.9 -> 99; 100 * 1 / 1000 = 0.1 -> 0, left out of the batch.
+    t.vault.pay_coupon_pro_rata(&0, &vec![&t.e, t.inv1.clone(), dust.clone()], &t.treasury, &0);
+    assert_eq!(t.usdc.balance(&t.inv1), 99);
+    assert_eq!(t.usdc.balance(&dust), 0);
+    assert_eq!(t.usdc.balance(&t.vault.address), 1);
+}
+
+#[test]
+fn pro_rata_is_refused_after_default() {
+    let t = setup();
+    disbursed(&t);
+    holdings(&t, &[(&t.inv1, 600), (&t.inv2, 400)]);
+    t.e.ledger().set_sequence_number(DUE0 + GRACE + 1);
+    t.vault.declare_default(&0);
+    assert_eq!(
+        t.vault.try_pay_coupon_pro_rata(&0, &vec![&t.e, t.inv1.clone(), t.inv2.clone()], &t.treasury, &0),
+        Err(Ok(VaultError::Defaulted))
+    );
 }
