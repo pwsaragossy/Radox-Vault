@@ -1,4 +1,4 @@
-# radox-credit-lifecycle
+# Radox-Vault
 
 A private-credit offering on Soroban, from raise to repayment or default, with
 four contracts that [Caatinga](https://github.com/Dione-b/caatinga) builds,
@@ -11,7 +11,8 @@ which is which.
 
 Evidence: [FRICTION-LOG.md](FRICTION-LOG.md) · [docs/metrics.md](docs/metrics.md) ·
 [docs/doctor-first.txt](docs/doctor-first.txt) → [docs/doctor-final.txt](docs/doctor-final.txt) ·
-[testnet runs](#proof-on-testnet).
+[testnet runs](#proof-on-testnet). The Caatinga project inside is named
+`radox-credit-lifecycle` (`caatinga.config.ts`), as recorded in its artifacts.
 
 History note: before publication, a local machine path was removed from two
 documentation files; no contract, test or deploy record changed. Old → new commit
@@ -86,7 +87,7 @@ reads it; install it once with `rustup toolchain install 1.91.1 --target wasm32v
 [Stellar CLI](https://developers.stellar.org/docs/tools/cli/install-cli) 30.0.1.
 
 ```bash
-git clone https://github.com/pwsaragossy/radox-credit-lifecycle && cd radox-credit-lifecycle
+git clone https://github.com/pwsaragossy/Radox-Vault && cd Radox-Vault
 npm ci --ignore-scripts          # @caatinga/cli 3.14.0, pinned
 bash scripts/ci.sh               # 328 unit tests, integration test, ctg ci run against the recorded deploy
 ```
