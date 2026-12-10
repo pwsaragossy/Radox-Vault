@@ -31,7 +31,7 @@ use soroban_sdk::{
     Address, BytesN, Env, IntoVal, Symbol, Vec,
 };
 
-const CONTRACT_VERSION: u32 = 2;
+const CONTRACT_VERSION: u32 = 3;
 
 // Vault states, stored as u32 so an upgrade can add states without
 // re-encoding storage.
@@ -91,6 +91,9 @@ pub enum VaultError {
     TrusteeIsBorrower = 18,
     // v2
     ExtensionTooLong = 19,
+    // v3
+    DuplicateHolder = 20,
+    HoldersMismatch = 21,
 }
 
 #[contracttype]
@@ -187,9 +190,30 @@ pub struct Recovered {
     pub amount: i128,
 }
 
+/// Mirror of token_sale's `Offer`, decoded by field name. v3 reads only
+/// `sell_token` (the offering's security token).
+#[contracttype]
+#[derive(Clone)]
+pub struct Offer {
+    pub admin: Address,
+    pub seller: Address,
+    pub sell_token: Address,
+    pub buy_token: Address,
+    pub treasury: Address,
+    pub company: Address,
+    pub fixed_fee: i128,
+    pub sell_price: u32,
+    pub buy_price: u32,
+    pub is_active: bool,
+    pub deadline_ledger: u32,
+    pub min_buy_amount: i128,
+    pub max_buy_per_buyer: i128,
+}
+
 #[contractclient(name = "SaleClient")]
 pub trait SaleInterface {
     fn get_raise(e: Env) -> (u32, u32, i128, i128);
+    fn get_offer(e: Env) -> Offer;
 }
 
 #[contractclient(name = "DistributorClient")]
@@ -377,71 +401,66 @@ impl RepaymentVault {
     ) -> Result<(), VaultError> {
         admin(&e).require_auth();
         let cfg = config_of(&e)?;
+        pay_coupon_checked(&e, &cfg, period, recipients, amounts, fee_recipient, fee, true)
+    }
+
+    /// v3. Admin pays one period's coupon pro rata to token holdings, computed
+    /// on-chain: each listed holder gets `coupon_amount * balance / principal`
+    /// (rounded down) of the offering's security token, read from the sale.
+    /// The list must hold every outstanding token (the balances must add up
+    /// to `principal`) and no address twice. Holders whose share rounds to
+    /// zero are skipped; the rounding remainder stays in the vault. Same rules
+    /// as `pay_coupon` (due date, order, balance, idempotent per period).
+    /// `pay_coupon` stays for what a fixed formula cannot express (tax
+    /// withholding, a frozen holder, a clawback): the admin still triggers
+    /// every payment and chooses which path to use.
+    pub fn pay_coupon_pro_rata(
+        e: Env,
+        period: u32,
+        holders: Vec<Address>,
+        fee_recipient: Address,
+        fee: i128,
+    ) -> Result<(), VaultError> {
+        admin(&e).require_auth();
+        let cfg = config_of(&e)?;
         check_period(&cfg, period)?;
         if is_distributed(&e, period) {
             return Ok(());
         }
-        let state = state_of(&e);
-        if state == STATE_DEFAULTED || state == STATE_RECOVERED {
-            return Err(VaultError::Defaulted);
-        }
-        if state != STATE_DISBURSED && state != STATE_REPAYING {
-            return Err(VaultError::WrongState);
-        }
-        if e.ledger().sequence() < cfg.due_ledgers.get(period).unwrap() {
-            return Err(VaultError::NotDue);
-        }
-        if period > 0 && !is_distributed(&e, period - 1) {
-            return Err(VaultError::PreviousPeriodOpen);
-        }
-        if recipients.is_empty() || recipients.len() != amounts.len() {
+        if holders.is_empty() {
             return Err(VaultError::LengthMismatch);
         }
-        let mut sum: i128 = 0;
-        for a in amounts.iter() {
-            if a < 0 {
-                return Err(VaultError::InvalidAmount);
+        let security = token::Client::new(&e, &sale_client(&e).get_offer().sell_token);
+        let mut balances: Vec<i128> = Vec::new(&e);
+        let mut held: i128 = 0;
+        for i in 0..holders.len() {
+            let h = holders.get(i).unwrap();
+            for j in 0..i {
+                if holders.get(j).unwrap() == h {
+                    return Err(VaultError::DuplicateHolder);
+                }
             }
-            sum = sum.checked_add(a).ok_or(VaultError::InvalidAmount)?;
+            let b = security.balance(&h);
+            held = held.checked_add(b).ok_or(VaultError::InvalidAmount)?;
+            balances.push_back(b);
         }
-        if sum != cfg.coupon_amount {
-            return Err(VaultError::CouponMismatch);
+        if held != cfg.principal {
+            return Err(VaultError::HoldersMismatch);
         }
-        if fee < 0 {
-            return Err(VaultError::InvalidAmount);
-        }
-        let vault = e.current_contract_address();
-        let total = sum.checked_add(fee).ok_or(VaultError::InvalidAmount)?;
-        if total > token::Client::new(&e, &cfg.usdc).balance(&vault) {
-            return Err(VaultError::InsufficientBalance);
-        }
-
-        // Effects.
-        let key = DataKey::Distributed(period);
-        e.storage().persistent().set(&key, &true);
-        e.storage().persistent().extend_ttl(&key, TTL_THRESHOLD, TTL_EXTEND);
-        if state == STATE_DISBURSED {
-            set_state(&e, STATE_REPAYING);
-        } else {
-            bump(&e);
-        }
-
-        // Interactions: pre-authorize exactly the transfers the distributor
-        // will make from the vault, then call it.
-        let mut auths: Vec<InvokerContractAuthEntry> = Vec::new(&e);
-        for i in 0..recipients.len() {
-            let amt = amounts.get(i).unwrap();
-            if amt > 0 {
-                auths.push_back(transfer_auth(&e, &cfg.usdc, &vault, &recipients.get(i).unwrap(), amt));
+        let mut recipients: Vec<Address> = Vec::new(&e);
+        let mut amounts: Vec<i128> = Vec::new(&e);
+        for i in 0..holders.len() {
+            let share = cfg
+                .coupon_amount
+                .checked_mul(balances.get(i).unwrap())
+                .ok_or(VaultError::InvalidAmount)?
+                / cfg.principal;
+            if share > 0 {
+                recipients.push_back(holders.get(i).unwrap());
+                amounts.push_back(share);
             }
         }
-        if fee > 0 {
-            auths.push_back(transfer_auth(&e, &cfg.usdc, &vault, &fee_recipient, fee));
-        }
-        e.authorize_as_current_contract(auths);
-        distributor_client(&e).distribute(&vault, &cfg.usdc, &recipients, &amounts, &fee_recipient, &fee);
-        CouponPaid { period, amount: sum, fee }.publish(&e);
-        Ok(())
+        pay_coupon_checked(&e, &cfg, period, recipients, amounts, fee_recipient, fee, false)
     }
 
     /// Admin sends the principal to maturity_settlement after the last due
@@ -681,6 +700,88 @@ fn transfer_auth(e: &Env, usdc: &Address, from: &Address, to: &Address, amount: 
         },
         sub_invocations: Vec::new(e),
     })
+}
+
+/// Shared body of `pay_coupon` and `pay_coupon_pro_rata` (the caller has
+/// checked the admin's signature). `exact`: the split must add up to the
+/// coupon (manual path); otherwise it may fall short of it by the rounding
+/// remainder, never exceed it (pro-rata path).
+#[allow(clippy::too_many_arguments)]
+fn pay_coupon_checked(
+    e: &Env,
+    cfg: &Config,
+    period: u32,
+    recipients: Vec<Address>,
+    amounts: Vec<i128>,
+    fee_recipient: Address,
+    fee: i128,
+    exact: bool,
+) -> Result<(), VaultError> {
+    check_period(cfg, period)?;
+    if is_distributed(e, period) {
+        return Ok(());
+    }
+    let state = state_of(e);
+    if state == STATE_DEFAULTED || state == STATE_RECOVERED {
+        return Err(VaultError::Defaulted);
+    }
+    if state != STATE_DISBURSED && state != STATE_REPAYING {
+        return Err(VaultError::WrongState);
+    }
+    if e.ledger().sequence() < cfg.due_ledgers.get(period).unwrap() {
+        return Err(VaultError::NotDue);
+    }
+    if period > 0 && !is_distributed(e, period - 1) {
+        return Err(VaultError::PreviousPeriodOpen);
+    }
+    if recipients.is_empty() || recipients.len() != amounts.len() {
+        return Err(VaultError::LengthMismatch);
+    }
+    let mut sum: i128 = 0;
+    for a in amounts.iter() {
+        if a < 0 {
+            return Err(VaultError::InvalidAmount);
+        }
+        sum = sum.checked_add(a).ok_or(VaultError::InvalidAmount)?;
+    }
+    if (exact && sum != cfg.coupon_amount) || sum > cfg.coupon_amount {
+        return Err(VaultError::CouponMismatch);
+    }
+    if fee < 0 {
+        return Err(VaultError::InvalidAmount);
+    }
+    let vault = e.current_contract_address();
+    let total = sum.checked_add(fee).ok_or(VaultError::InvalidAmount)?;
+    if total > token::Client::new(e, &cfg.usdc).balance(&vault) {
+        return Err(VaultError::InsufficientBalance);
+    }
+
+    // Effects.
+    let key = DataKey::Distributed(period);
+    e.storage().persistent().set(&key, &true);
+    e.storage().persistent().extend_ttl(&key, TTL_THRESHOLD, TTL_EXTEND);
+    if state == STATE_DISBURSED {
+        set_state(e, STATE_REPAYING);
+    } else {
+        bump(e);
+    }
+
+    // Interactions: pre-authorize exactly the transfers the distributor
+    // will make from the vault, then call it.
+    let mut auths: Vec<InvokerContractAuthEntry> = Vec::new(e);
+    for i in 0..recipients.len() {
+        let amt = amounts.get(i).unwrap();
+        if amt > 0 {
+            auths.push_back(transfer_auth(e, &cfg.usdc, &vault, &recipients.get(i).unwrap(), amt));
+        }
+    }
+    if fee > 0 {
+        auths.push_back(transfer_auth(e, &cfg.usdc, &vault, &fee_recipient, fee));
+    }
+    e.authorize_as_current_contract(auths);
+    distributor_client(e).distribute(&vault, &cfg.usdc, &recipients, &amounts, &fee_recipient, &fee);
+    CouponPaid { period, amount: sum, fee }.publish(e);
+    Ok(())
 }
 
 fn send_to_settlement(e: &Env, cfg: &Config, vault: &Address, amount: i128) {

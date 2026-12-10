@@ -24,6 +24,29 @@ impl MockSale {
     pub fn get_raise(e: Env) -> (u32, u32, i128, i128) {
         e.storage().instance().get(&0u32).unwrap_or((1, 0, 0, 0))
     }
+    pub fn set_token(e: Env, token: Address) {
+        e.storage().instance().set(&1u32, &token);
+    }
+    /// Only `sell_token` matters to the vault; the rest is filler.
+    pub fn get_offer(e: Env) -> Offer {
+        let t: Address = e.storage().instance().get(&1u32).unwrap();
+        let me = e.current_contract_address();
+        Offer {
+            admin: me.clone(),
+            seller: me.clone(),
+            sell_token: t,
+            buy_token: me.clone(),
+            treasury: me.clone(),
+            company: me,
+            fixed_fee: 0,
+            sell_price: 1,
+            buy_price: 1,
+            is_active: true,
+            deadline_ledger: 0,
+            min_buy_amount: 0,
+            max_buy_per_buyer: 0,
+        }
+    }
 }
 
 #[contract]
@@ -178,7 +201,7 @@ fn constructor_stores_links_and_starts_raising() {
     assert_eq!(s, t.sale.address);
     assert_eq!(st, t.settlement.address);
     assert_eq!(t.vault.state(), STATE_RAISING);
-    assert_eq!(t.vault.version(), 2);
+    assert_eq!(t.vault.version(), 3);
 }
 
 #[test]
@@ -882,8 +905,148 @@ fn only_the_admin_upgrades() {
         sign(&t.e, &t.vault.address, &who, "upgrade", args.clone());
         assert!(t.vault.try_upgrade(&hash).is_err());
     }
-    assert_eq!(t.vault.version(), 2);
+    assert_eq!(t.vault.version(), 3);
     sign(&t.e, &t.vault.address, &t.admin, "upgrade", args);
     t.vault.upgrade(&hash);
     assert_eq!(t.vault.version(), 1);
+}
+
+// ═══════════════════════════════════════════════════════
+//  v3: pay_coupon_pro_rata (split computed on-chain from token holdings)
+// ═══════════════════════════════════════════════════════
+
+/// Registers the offering's security token, points the mock sale at it and
+/// gives each holder its balance.
+fn holdings(t: &T, balances: &[(&Address, i128)]) -> token::Client<'static> {
+    let sac = t.e.register_stellar_asset_contract_v2(Address::generate(&t.e));
+    let admin = token::StellarAssetClient::new(&t.e, &sac.address());
+    for (who, b) in balances {
+        admin.mint(who, b);
+    }
+    t.sale.set_token(&sac.address());
+    token::Client::new(&t.e, &sac.address())
+}
+
+#[test]
+fn pro_rata_pays_by_holdings() {
+    let t = setup();
+    disbursed(&t);
+    holdings(&t, &[(&t.inv1, 600), (&t.inv2, 400)]);
+    t.e.ledger().set_sequence_number(DUE0);
+    t.vault.pay_coupon_pro_rata(&0, &vec![&t.e, t.inv1.clone(), t.inv2.clone()], &t.treasury, &0);
+    assert_eq!(t.usdc.balance(&t.inv1), 60);
+    assert_eq!(t.usdc.balance(&t.inv2), 40);
+    assert_eq!(t.vault.state(), STATE_REPAYING);
+    assert_eq!(t.vault.period_status(&0).2, true);
+    // Idempotent per period, like pay_coupon.
+    t.vault.pay_coupon_pro_rata(&0, &vec![&t.e, t.inv1.clone(), t.inv2.clone()], &t.treasury, &0);
+    assert_eq!(t.usdc.balance(&t.inv1), 60);
+}
+
+#[test]
+fn pro_rata_refuses_a_duplicate_holder() {
+    let t = setup();
+    disbursed(&t);
+    holdings(&t, &[(&t.inv1, 600), (&t.inv2, 400)]);
+    t.e.ledger().set_sequence_number(DUE0);
+    let r = t.vault.try_pay_coupon_pro_rata(
+        &0,
+        &vec![&t.e, t.inv1.clone(), t.inv1.clone(), t.inv2.clone()],
+        &t.treasury,
+        &0,
+    );
+    assert_eq!(r, Err(Ok(VaultError::DuplicateHolder)));
+    assert_eq!(t.usdc.balance(&t.inv1), 0);
+}
+
+#[test]
+fn pro_rata_refuses_a_list_missing_a_holder() {
+    let t = setup();
+    disbursed(&t);
+    holdings(&t, &[(&t.inv1, 600), (&t.inv2, 400)]);
+    t.e.ledger().set_sequence_number(DUE0);
+    let r = t.vault.try_pay_coupon_pro_rata(&0, &vec![&t.e, t.inv1.clone()], &t.treasury, &0);
+    assert_eq!(r, Err(Ok(VaultError::HoldersMismatch)));
+    assert_eq!(t.vault.period_status(&0).2, false);
+}
+
+#[test]
+fn pro_rata_skips_a_listed_address_with_no_tokens() {
+    let t = setup();
+    disbursed(&t);
+    holdings(&t, &[(&t.inv1, 600), (&t.inv2, 400)]);
+    let stranger = Address::generate(&t.e);
+    t.e.ledger().set_sequence_number(DUE0);
+    t.vault.pay_coupon_pro_rata(
+        &0,
+        &vec![&t.e, t.inv1.clone(), stranger.clone(), t.inv2.clone()],
+        &t.treasury,
+        &0,
+    );
+    assert_eq!(t.usdc.balance(&t.inv1), 60);
+    assert_eq!(t.usdc.balance(&t.inv2), 40);
+    assert_eq!(t.usdc.balance(&stranger), 0);
+}
+
+#[test]
+fn pro_rata_rounds_down_and_keeps_the_remainder_in_the_vault() {
+    let t = setup();
+    disbursed(&t);
+    let inv3 = Address::generate(&t.e);
+    holdings(&t, &[(&t.inv1, 333), (&t.inv2, 333), (&inv3, 334)]);
+    t.e.ledger().set_sequence_number(DUE0);
+    let before = t.usdc.balance(&t.vault.address);
+    t.vault.pay_coupon_pro_rata(
+        &0,
+        &vec![&t.e, t.inv1.clone(), t.inv2.clone(), inv3.clone()],
+        &t.treasury,
+        &0,
+    );
+    // 100 * 333 / 1000 = 33.3 -> 33; 100 * 334 / 1000 = 33.4 -> 33.
+    assert_eq!(t.usdc.balance(&t.inv1), 33);
+    assert_eq!(t.usdc.balance(&t.inv2), 33);
+    assert_eq!(t.usdc.balance(&inv3), 33);
+    assert_eq!(t.usdc.balance(&t.vault.address), before - 99);
+}
+
+#[test]
+fn pro_rata_follows_pay_coupon_rules() {
+    let t = setup();
+    disbursed(&t);
+    holdings(&t, &[(&t.inv1, 600), (&t.inv2, 400)]);
+    let both = vec![&t.e, t.inv1.clone(), t.inv2.clone()];
+    // Not due yet.
+    assert_eq!(t.vault.try_pay_coupon_pro_rata(&0, &both, &t.treasury, &0), Err(Ok(VaultError::NotDue)));
+    // Out of order.
+    t.e.ledger().set_sequence_number(DUE1);
+    assert_eq!(
+        t.vault.try_pay_coupon_pro_rata(&1, &both, &t.treasury, &0),
+        Err(Ok(VaultError::PreviousPeriodOpen))
+    );
+    // Empty list.
+    assert_eq!(
+        t.vault.try_pay_coupon_pro_rata(&0, &Vec::new(&t.e), &t.treasury, &0),
+        Err(Ok(VaultError::LengthMismatch))
+    );
+}
+
+#[test]
+fn only_the_admin_pays_a_pro_rata_coupon() {
+    let t = setup();
+    disbursed(&t);
+    holdings(&t, &[(&t.inv1, 600), (&t.inv2, 400)]);
+    t.e.ledger().set_sequence_number(DUE0);
+    let both = vec![&t.e, t.inv1.clone(), t.inv2.clone()];
+    let args: Vec<soroban_sdk::Val> = (0u32, both.clone(), t.treasury.clone(), 0i128).into_val(&t.e);
+    for who in everyone_but(&t, &t.admin) {
+        sign(&t.e, &t.vault.address, &who, "pay_coupon_pro_rata", args.clone());
+        assert!(t.vault.try_pay_coupon_pro_rata(&0, &both, &t.treasury, &0).is_err());
+    }
+    assert_eq!(t.usdc.balance(&t.inv1), 0);
+    // The admin signs only the vault call; the distributor's transfers out of
+    // the vault go through on the vault's own pre-authorization.
+    sign(&t.e, &t.vault.address, &t.admin, "pay_coupon_pro_rata", args);
+    t.vault.pay_coupon_pro_rata(&0, &both, &t.treasury, &0);
+    assert_eq!(t.usdc.balance(&t.inv1), 60);
+    assert_eq!(t.usdc.balance(&t.inv2), 40);
 }
