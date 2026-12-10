@@ -77,16 +77,18 @@ flowchart LR
 
 Each vault takes its sale, the distributor and its settlement in its constructor
 (`dependsOn` and `${contracts.X.contractId}`), so Caatinga deploys those first and
-no contract ID is copied by hand. Offerings A and B are deployed and wired this
-way; C, D and E were added one vault at a time and wired by script
-([FRICTION-LOG.md](FRICTION-LOG.md) #4).
+no contract ID is copied by hand. All five offerings, 15 contracts, deploy and wire
+this way in a single `ctg deploy` (15 deployed, 14 `postDeploy` hooks, smoke 40 reads:
+[docs/one-graph-run.md](docs/one-graph-run.md)). The lifecycle runs below happened on
+an earlier, staged deploy of the same 15: A and B as one graph, then C, D and E added
+one vault at a time and wired by script ([FRICTION-LOG.md](FRICTION-LOG.md) #4).
 
 ## How Caatinga is used
 
 | Caatinga feature | Where |
 |---|---|
 | Dependency graph with `dependsOn` and `${contracts.X.contractId}` in `deployArgs` | each vault takes its sale, the distributor and its settlement in its constructor ([caatinga.config.ts](caatinga.config.ts)) |
-| `postDeploy` wiring (`ctg wire`) | `settlement.initialize`, `sale.create` with the vault as the receiving company, `vault.configure` with the terms, for each offering |
+| `postDeploy` wiring (`ctg wire`) | `settlement.initialize`, `sale.create` with the vault as the receiving company, `vault.configure` with the terms, for each offering: 14 hooks for all five in one run ([docs/one-graph-run.md](docs/one-graph-run.md)) |
 | `smoke.reads` with `matches`, `contains` | one set of reads per offering deployed, 18 for a fresh deploy (offerings A and B, 7 contracts) and 40 for the recorded one (offerings A to E, 15 contracts): each vault links to its own sale, the distributor and its settlement, each sale pays into its own vault; they hold for a fresh deploy and after the full run |
 | `ctg build` with `buildFeatures` | every contract builds with `--no-default-features --features testnet` |
 | `ctg upgrade` | vault v1 → v2 in place, same contract ID, storage intact |
@@ -108,9 +110,9 @@ npm run verify
 ```
 
 It confirms that every transaction hash cited in the Markdown files here and in `docs/` exists on
-testnet and succeeded (92 today), that each of the 15 contracts in
-`caatinga.artifacts.json` is on-chain running the WASM the artifacts record (fetched and
-hashed, not trusted), and that the saved v1/v2 vault WASM in `deploy/wasm/` is what runs.
+testnet and succeeded (121 today), that each contract in `caatinga.artifacts.json`
+(15 in the staged deploy, 15 in the one-graph deploy) is on-chain running the WASM the
+artifacts record (fetched and hashed, not trusted), and that the saved v1/v2 vault WASM in `deploy/wasm/` is what runs.
 Any mismatch prints ✗ and exits 1 ([scripts/verify.mjs](scripts/verify.mjs)).
 
 All on Stellar testnet, every step a signed transaction with its hash:
@@ -155,6 +157,10 @@ node scripts/setup-testnet.mjs        # 6 CLI identities, token issuer with claw
 node scripts/schedule.mjs 150 210 12  # due ledgers ~12 and ~17 min ahead, 12 ledgers of grace
 npx ctg build
 npx ctg deploy --network testnet --source rcl-admin   # 7 contracts (A and B), wired by postDeploy; the recorded deploy has 15 (A–E)
+# or all 15 (A–E) wired in one run, as in docs/one-graph-run.md (D and E need their tokens first):
+#   node scripts/offering-d.mjs setup 100000 && node scripts/offering-e.mjs setup 100000
+#   SCHEDULE_KEY=scheduleGraph node scripts/schedule.mjs 2000 4000 12
+#   ONE_GRAPH=1 npx ctg deploy --network testnet-graph --source rcl-admin
 npx ctg smoke --network testnet --source rcl-admin
 node scripts/lifecycle.mjs            # offering A full cycle and offering B default; waits for the due ledgers
 ```

@@ -9,12 +9,15 @@ import { readState, writeState, latestLedger } from "./lib.mjs";
 
 const [d0 = 60, d1 = 120, grace = 12] = process.argv.slice(2).map(Number);
 const now = latestLedger();
+// SCHEDULE_KEY=scheduleGraph writes the one-graph deploy's schedule instead, so
+// the staged deploy's st.schedule stays as recorded.
+const key = process.env.SCHEDULE_KEY || "schedule";
 const st = readState();
-st.schedule = {
+st[key] = {
   writtenAtLedger: now,
   saleDeadline: now + 3000, // escrow raise window (~4-5 h); token_sale requires one
   dueLedgers: [now + d0, now + d1],
   graceLedgers: grace,
 };
 writeState(st);
-console.log(JSON.stringify(st.schedule));
+console.log(key, JSON.stringify(st[key]));

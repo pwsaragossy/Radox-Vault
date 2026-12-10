@@ -73,5 +73,14 @@
       ],
       "graceLedgers": 12
     }
+  },
+  "scheduleGraph": {
+    "writtenAtLedger": 6174121,
+    "saleDeadline": 6177121,
+    "dueLedgers": [
+      6176121,
+      6178121
+    ],
+    "graceLedgers": 12
   }
 }

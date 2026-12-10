@@ -1,0 +1,147 @@
+^D$ ONE_GRAPH=1 npx ctg deploy --network testnet-graph --source rcl-admin
+ℹ Network: testnet-graph (flag)
+Warning: Stellar CLI 30.0.1 is newer than the last-tested 28.0.0; proceeding without compatibility guarantees.
+  Pin Stellar CLI to the last-tested version, or update Caatinga after re-running the parser fixtures.
+Warning: Stellar CLI 30.0.1 is newer than the last-tested 28.0.0; proceeding without compatibility guarantees.
+  Pin Stellar CLI to the last-tested version, or update Caatinga after re-running the parser fixtures.
+Warning: Stellar CLI 30.0.1 is newer than the last-tested 28.0.0; proceeding without compatibility guarantees.
+  Pin Stellar CLI to the last-tested version, or update Caatinga after re-running the parser fixtures.
+Warning: Stellar CLI 30.0.1 is newer than the last-tested 28.0.0; proceeding without compatibility guarantees.
+  Pin Stellar CLI to the last-tested version, or update Caatinga after re-running the parser fixtures.
+Warning: Stellar CLI 30.0.1 is newer than the last-tested 28.0.0; proceeding without compatibility guarantees.
+  Pin Stellar CLI to the last-tested version, or update Caatinga after re-running the parser fixtures.
+Warning: Stellar CLI 30.0.1 is newer than the last-tested 28.0.0; proceeding without compatibility guarantees.
+  Pin Stellar CLI to the last-tested version, or update Caatinga after re-running the parser fixtures.
+Warning: Stellar CLI 30.0.1 is newer than the last-tested 28.0.0; proceeding without compatibility guarantees.
+  Pin Stellar CLI to the last-tested version, or update Caatinga after re-running the parser fixtures.
+Warning: Stellar CLI 30.0.1 is newer than the last-tested 28.0.0; proceeding without compatibility guarantees.
+  Pin Stellar CLI to the last-tested version, or update Caatinga after re-running the parser fixtures.
+Warning: Stellar CLI 30.0.1 is newer than the last-tested 28.0.0; proceeding without compatibility guarantees.
+  Pin Stellar CLI to the last-tested version, or update Caatinga after re-running the parser fixtures.
+Warning: Stellar CLI 30.0.1 is newer than the last-tested 28.0.0; proceeding without compatibility guarantees.
+  Pin Stellar CLI to the last-tested version, or update Caatinga after re-running the parser fixtures.
+Warning: Stellar CLI 30.0.1 is newer than the last-tested 28.0.0; proceeding without compatibility guarantees.
+  Pin Stellar CLI to the last-tested version, or update Caatinga after re-running the parser fixtures.
+Warning: Stellar CLI 30.0.1 is newer than the last-tested 28.0.0; proceeding without compatibility guarantees.
+  Pin Stellar CLI to the last-tested version, or update Caatinga after re-running the parser fixtures.
+Warning: Stellar CLI 30.0.1 is newer than the last-tested 28.0.0; proceeding without compatibility guarantees.
+  Pin Stellar CLI to the last-tested version, or update Caatinga after re-running the parser fixtures.
+Warning: Stellar CLI 30.0.1 is newer than the last-tested 28.0.0; proceeding without compatibility guarantees.
+  Pin Stellar CLI to the last-tested version, or update Caatinga after re-running the parser fixtures.
+Warning: Stellar CLI 30.0.1 is newer than the last-tested 28.0.0; proceeding without compatibility guarantees.
+  Pin Stellar CLI to the last-tested version, or update Caatinga after re-running the parser fixtures.
+Warning: Stellar CLI 30.0.1 is newer than the last-tested 28.0.0; proceeding without compatibility guarantees.
+  Pin Stellar CLI to the last-tested version, or update Caatinga after re-running the parser fixtures.
+Warning: Stellar CLI 30.0.1 is newer than the last-tested 28.0.0; proceeding without compatibility guarantees.
+  Pin Stellar CLI to the last-tested version, or update Caatinga after re-running the parser fixtures.
+Warning: Stellar CLI 30.0.1 is newer than the last-tested 28.0.0; proceeding without compatibility guarantees.
+  Pin Stellar CLI to the last-tested version, or update Caatinga after re-running the parser fixtures.
+Warning: Stellar CLI 30.0.1 is newer than the last-tested 28.0.0; proceeding without compatibility guarantees.
+  Pin Stellar CLI to the last-tested version, or update Caatinga after re-running the parser fixtures.
+Warning: Stellar CLI 30.0.1 is newer than the last-tested 28.0.0; proceeding without compatibility guarantees.
+  Pin Stellar CLI to the last-tested version, or update Caatinga after re-running the parser fixtures.
+Warning: Stellar CLI 30.0.1 is newer than the last-tested 28.0.0; proceeding without compatibility guarantees.
+  Pin Stellar CLI to the last-tested version, or update Caatinga after re-running the parser fixtures.
+⚠ WASM for "vault_a" may be stale: contract sources under src/ are newer than the WASM file. Run `ctg build` before deploy.
+⚠ WASM for "vault_b" may be stale: contract sources under src/ are newer than the WASM file. Run `ctg build` before deploy.
+⚠ WASM for "vault_c" may be stale: contract sources under src/ are newer than the WASM file. Run `ctg build` before deploy.
+⚠ WASM for "vault_d" may be stale: contract sources under src/ are newer than the WASM file. Run `ctg build` before deploy.
+⚠ WASM for "vault_e" may be stale: contract sources under src/ are newer than the WASM file. Run `ctg build` before deploy.
+✔ Deploy complete
+
+ℹ [deployed] distributor
+ℹ   Contract ID: CAQZO6ZLUCXS6ATIPMQO7CZ6VDRMONGBA4MLZX6BJ2FUWHNW32FVENXW
+ℹ [deployed] sale_a
+ℹ   Contract ID: CDWHOAIAC7IGCNKDBD4XB2PEXQVVS7SH4E2ZMQOT2R2CJL7BYJSHF3Q7
+ℹ [deployed] settlement_a
+ℹ   Contract ID: CCXRLGXKM4SAYV3MRHCTYP2PJGO2SONNRFABZLXBTUZL7JZXL72345XO
+ℹ [deployed] vault_a
+ℹ   Contract ID: CCLKG3WVWTAKT7FET35IODF3BO6TVKZ6BLL7OYNAIWYKACLLS4M7M6FT
+ℹ [deployed] sale_b
+ℹ   Contract ID: CAPBAYMFQD6NPLUSTQJG4ANLQKBXLXGN6EIS5LNRGOBB6D5NKRMFWLJ3
+ℹ [deployed] settlement_b
+ℹ   Contract ID: CD5H6KYBDYBS5NMUER2TPCO435TS4OO2DZD7XCA4NIUJCOSJL3XNDWQU
+ℹ [deployed] vault_b
+ℹ   Contract ID: CAKKTB6RGL7SYRBQOXI2FW66CFB66KCPZL2YKW63NA7OQF2H3OTMLENT
+ℹ [deployed] sale_c
+ℹ   Contract ID: CBIUBZX3GARUVJRAQUFXPMYINL6T3HQRYANADUTEL2KBWOCO63H6CUIK
+ℹ [deployed] vault_c
+ℹ   Contract ID: CAPNY2WDRUHHGE76JPHXXCZLYFZXAYZ7M5CCYQQYQMDMVPQ4PMFFOIS2
+ℹ [deployed] sale_d
+ℹ   Contract ID: CBQE25ED564OXAEEMQSHLRE5LVPO7H3C4NGLBO2LRVOYIH73VO24R2Z5
+ℹ [deployed] settlement_d
+ℹ   Contract ID: CAGXBD32RRI7XI47KEA4NVSUL256V2QOMY3MWMUEPRW5NIHAYRI5OJ7N
+ℹ [deployed] vault_d
+ℹ   Contract ID: CCIB655L42MPWCYF6T5IWES5LFVD474F5VIVFTODOWSHFKBGHOFYBWAL
+ℹ [deployed] sale_e
+ℹ   Contract ID: CCDKDWLBFT5Y6ZAKWN4Z54FFU7Q6F6ZBQKJNY2K3XGRVXCKKE7N4GCIN
+ℹ [deployed] settlement_e
+ℹ   Contract ID: CC5HDSPN5HZ5QZHTBNVRPT7VCY3PBQIVT5ZJ4UF5DEAWAZJJSIAVKAGB
+ℹ [deployed] vault_e
+ℹ   Contract ID: CDQLTU3OBKNN7HEIFWMH5INVNUJDIJ475ITH65QTHA65IOUPZRZN2F46
+ℹ Artifacts updated: caatinga.artifacts.json
+Warning: Stellar CLI 30.0.1 is newer than the last-tested 28.0.0; proceeding without compatibility guarantees.
+  Pin Stellar CLI to the last-tested version, or update Caatinga after re-running the parser fixtures.
+Warning: Stellar CLI 30.0.1 is newer than the last-tested 28.0.0; proceeding without compatibility guarantees.
+  Pin Stellar CLI to the last-tested version, or update Caatinga after re-running the parser fixtures.
+Warning: Stellar CLI 30.0.1 is newer than the last-tested 28.0.0; proceeding without compatibility guarantees.
+  Pin Stellar CLI to the last-tested version, or update Caatinga after re-running the parser fixtures.
+Warning: Stellar CLI 30.0.1 is newer than the last-tested 28.0.0; proceeding without compatibility guarantees.
+  Pin Stellar CLI to the last-tested version, or update Caatinga after re-running the parser fixtures.
+Warning: Stellar CLI 30.0.1 is newer than the last-tested 28.0.0; proceeding without compatibility guarantees.
+  Pin Stellar CLI to the last-tested version, or update Caatinga after re-running the parser fixtures.
+Warning: Stellar CLI 30.0.1 is newer than the last-tested 28.0.0; proceeding without compatibility guarantees.
+  Pin Stellar CLI to the last-tested version, or update Caatinga after re-running the parser fixtures.
+Warning: Stellar CLI 30.0.1 is newer than the last-tested 28.0.0; proceeding without compatibility guarantees.
+  Pin Stellar CLI to the last-tested version, or update Caatinga after re-running the parser fixtures.
+Warning: Stellar CLI 30.0.1 is newer than the last-tested 28.0.0; proceeding without compatibility guarantees.
+  Pin Stellar CLI to the last-tested version, or update Caatinga after re-running the parser fixtures.
+Warning: Stellar CLI 30.0.1 is newer than the last-tested 28.0.0; proceeding without compatibility guarantees.
+  Pin Stellar CLI to the last-tested version, or update Caatinga after re-running the parser fixtures.
+Warning: Stellar CLI 30.0.1 is newer than the last-tested 28.0.0; proceeding without compatibility guarantees.
+  Pin Stellar CLI to the last-tested version, or update Caatinga after re-running the parser fixtures.
+Warning: Stellar CLI 30.0.1 is newer than the last-tested 28.0.0; proceeding without compatibility guarantees.
+  Pin Stellar CLI to the last-tested version, or update Caatinga after re-running the parser fixtures.
+Warning: Stellar CLI 30.0.1 is newer than the last-tested 28.0.0; proceeding without compatibility guarantees.
+  Pin Stellar CLI to the last-tested version, or update Caatinga after re-running the parser fixtures.
+Warning: Stellar CLI 30.0.1 is newer than the last-tested 28.0.0; proceeding without compatibility guarantees.
+  Pin Stellar CLI to the last-tested version, or update Caatinga after re-running the parser fixtures.
+Warning: Stellar CLI 30.0.1 is newer than the last-tested 28.0.0; proceeding without compatibility guarantees.
+  Pin Stellar CLI to the last-tested version, or update Caatinga after re-running the parser fixtures.
+Warning: Stellar CLI 30.0.1 is newer than the last-tested 28.0.0; proceeding without compatibility guarantees.
+  Pin Stellar CLI to the last-tested version, or update Caatinga after re-running the parser fixtures.
+Warning: Stellar CLI 30.0.1 is newer than the last-tested 28.0.0; proceeding without compatibility guarantees.
+  Pin Stellar CLI to the last-tested version, or update Caatinga after re-running the parser fixtures.
+Warning: Stellar CLI 30.0.1 is newer than the last-tested 28.0.0; proceeding without compatibility guarantees.
+  Pin Stellar CLI to the last-tested version, or update Caatinga after re-running the parser fixtures.
+Warning: Stellar CLI 30.0.1 is newer than the last-tested 28.0.0; proceeding without compatibility guarantees.
+  Pin Stellar CLI to the last-tested version, or update Caatinga after re-running the parser fixtures.
+Warning: Stellar CLI 30.0.1 is newer than the last-tested 28.0.0; proceeding without compatibility guarantees.
+  Pin Stellar CLI to the last-tested version, or update Caatinga after re-running the parser fixtures.
+Warning: Stellar CLI 30.0.1 is newer than the last-tested 28.0.0; proceeding without compatibility guarantees.
+  Pin Stellar CLI to the last-tested version, or update Caatinga after re-running the parser fixtures.
+Warning: Stellar CLI 30.0.1 is newer than the last-tested 28.0.0; proceeding without compatibility guarantees.
+  Pin Stellar CLI to the last-tested version, or update Caatinga after re-running the parser fixtures.
+Warning: Stellar CLI 30.0.1 is newer than the last-tested 28.0.0; proceeding without compatibility guarantees.
+  Pin Stellar CLI to the last-tested version, or update Caatinga after re-running the parser fixtures.
+Warning: Stellar CLI 30.0.1 is newer than the last-tested 28.0.0; proceeding without compatibility guarantees.
+  Pin Stellar CLI to the last-tested version, or update Caatinga after re-running the parser fixtures.
+
+✔ Wire complete
+ℹ   settlement_a.initialize
+ℹ   sale_a.create
+ℹ   vault_a.configure
+ℹ   settlement_b.initialize
+ℹ   sale_b.create
+ℹ   vault_b.configure
+ℹ   sale_c.create
+ℹ   vault_c.configure
+ℹ   settlement_d.initialize
+ℹ   sale_d.create
+ℹ   vault_d.configure
+ℹ   settlement_e.initialize
+ℹ   sale_e.create
+ℹ   vault_e.configure
+
+ℹ Bindings skipped (no frontend configured).
+\[1G[0Kexit 0

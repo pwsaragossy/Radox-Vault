@@ -1,23 +1,27 @@
 # For the judges
 
-Verified on 2026-12-10 with `npm run verify` (no keys needed): 92 of 92 cited testnet
-transactions successful, 15 of 15 deployed contracts running exactly the recorded WASM,
-and 3 of 3 cited mainnet transactions successful. Each claim below links to its file.
+Verified on 2026-12-10 with `npm run verify` (no keys needed): 121 of 121 cited testnet
+transactions successful, 30 of 30 deployed contracts (two deploys of the 15) running
+exactly the recorded WASM, and 3 of 3 cited mainnet transactions successful. Each claim below links to its file.
 
 ## Summary
 
-1. **Track: Multi-Contract & Composable DeFi.** Four contracts work together. Offerings
-   A and B (seven contracts) deploy and wire as one graph with one `ctg deploy`; C, D and
-   E were added one vault at a time with `ctg deploy vault_x --no-wire` and wired by script
-   (FRICTION-LOG item 4 explains why).
+1. **Track: Multi-Contract & Composable DeFi.** Four contracts work together. All five
+   offerings, **15 contracts, deploy and wire as one graph with a single `ctg deploy`**:
+   15 deployed, 14 `postDeploy` hooks applied, `ctg smoke` 40 reads passed, recorded on
+   2026-12-10 ([docs/one-graph-run.md](docs/one-graph-run.md)). The lifecycle runs
+   happened on an earlier, staged deploy of the same 15 (A and B as one graph, then C, D
+   and E added one vault at a time and wired by script, FRICTION-LOG item 4); both
+   deploys are in `caatinga.artifacts.json` and both are checked by `npm run verify`.
 2. **The four contracts:** `token_sale` (investors buy in), `repayment_vault` (holds the
    money and enforces the loan's rules), `yield_distributor` (pays interest) and
    `maturity_settlement` (repays principal and burns the tokens).
 3. **On Stellar testnet:** 15 contracts deployed for five loans, and full loan lifecycles
-   run with signed transactions. 92 transaction hashes are cited in this repository.
-4. **Verified:** on 2026-12-10, `npm run verify` found 92 of 92 cited testnet
-   transactions successful, 15 of 15 deployed contracts on-chain running exactly the
-   WASM recorded in `caatinga.artifacts.json`, and 3 of 3 cited mainnet transactions
+   run with signed transactions; the same 15 deployed again in one graph. 121
+   transaction hashes are cited in this repository.
+4. **Verified:** on 2026-12-10, `npm run verify` found 121 of 121 cited testnet
+   transactions successful, 30 of 30 deployed contracts (both deploys) on-chain running
+   exactly the WASM recorded in `caatinga.artifacts.json`, and 3 of 3 cited mainnet transactions
    successful. Anyone can rerun it.
 5. **Caatinga is used across the whole lifecycle:** build, dependency graph, wiring,
    smoke reads, in-place upgrade, CI, doctor and status.
@@ -40,14 +44,14 @@ and 3 of 3 cited mainnet transactions successful. Each claim below links to its 
 |---|---|
 | At least three contracts with real cross-contract calls | four: the vault calls the sale (`get_raise`), the distributor (`distribute`) and the settlement (`deposit`), which move USDC out of the vault ([README → Architecture](README.md#architecture)) |
 | Deployment order and wiring in the Caatinga configuration | `dependsOn`, `${contracts.X.contractId}` and `postDeploy` in [caatinga.config.ts](caatinga.config.ts) |
-| Caatinga's multi-contract deployment and `ctg wire` | [README → How Caatinga is used](README.md#how-caatinga-is-used), [docs/metrics.md](docs/metrics.md) |
+| Caatinga's multi-contract deployment and `ctg wire` | all 15 contracts in one `ctg deploy` with its `postDeploy` wiring, recorded: [docs/one-graph-run.md](docs/one-graph-run.md); [README → How Caatinga is used](README.md#how-caatinga-is-used), [docs/metrics.md](docs/metrics.md) |
 | Tests covering cross-contract authorization | [README → Composability risks](README.md#composability-risks) names them: `pay_coupon_with_only_the_admin_signing`, `only_the_borrower_pays_in_and_must_sign_the_vault_call` and the per-role tests in `contracts/repayment_vault/src/test.rs`, plus [integration/tests/lifecycle.rs](integration/tests/lifecycle.rs) |
 | Composability risks, including dependency upgrades and reentrancy | [README → Composability risks](README.md#composability-risks) |
 | Public GitHub repository | this one, Apache-2.0 |
 | Smart contract architecture diagram | [README → Architecture](README.md#architecture): money flow and the Caatinga build graph |
 | `caatinga.config.ts` and generated deployment artifacts | [caatinga.config.ts](caatinga.config.ts), [caatinga.artifacts.json](caatinga.artifacts.json) |
-| Reproducible clean deployment procedure | [README → Run it from zero](README.md#run-it-from-zero) |
-| Testnet demonstration with consistent `ctg status` output | [docs/recordings/ctg-status-smoke.typescript](docs/recordings/ctg-status-smoke.typescript), recorded 2026-12-10: `ctg status` lists all 15 contracts in the artifacts, `ctg smoke` passes 40 reads; and `npm run verify` above |
+| Reproducible clean deployment procedure | [README → Run it from zero](README.md#run-it-from-zero); all 15 deployed from zero and wired in one `ctg deploy` on 2026-12-10 ([docs/one-graph-run.md](docs/one-graph-run.md)) |
+| Testnet demonstration with consistent `ctg status` output | both deploys recorded on 2026-12-10, `ctg status` listing all 15 contracts and `ctg smoke` passing 40 reads: one graph [docs/recordings/one-graph-status-smoke.typescript](docs/recordings/one-graph-status-smoke.typescript), staged [docs/recordings/ctg-status-smoke.typescript](docs/recordings/ctg-status-smoke.typescript); and `npm run verify` above |
 | Demo video, at most 3 minutes | linked in the submission |
 | Caatinga friction log | [FRICTION-LOG.md](FRICTION-LOG.md) |
 
@@ -59,7 +63,9 @@ and 3 of 3 cited mainnet transactions successful. Each claim below links to its 
   [caatinga.config.ts](caatinga.config.ts).
 - **Wiring after deploy.** `postDeploy` hooks initialize each settlement, create each
   sale with the vault as the receiver of the money, and configure each vault's loan
-  terms (offerings A and B; C, D and E were wired by script). File:
+  terms: 14 hooks for the five offerings in the one-graph deploy
+  ([docs/one-graph-run.md](docs/one-graph-run.md)); in the staged deploy only A and B
+  were wired by hooks, C, D and E by script. File:
   [caatinga.config.ts](caatinga.config.ts).
 - **Smoke reads.** 18 reads on a fresh deploy and 40 on the recorded one; each checks
   that one contract points to the right other contract. Files:
@@ -74,7 +80,9 @@ and 3 of 3 cited mainnet transactions successful. Each claim below links to its 
   run. Files: [docs/doctor-first.txt](docs/doctor-first.txt),
   [docs/doctor-final.txt](docs/doctor-final.txt).
 - **Speed.** About 47 minutes from the start of work to the first deploy transaction,
-  and about 4 more minutes to the full graph of offerings A and B (seven contracts). File: [docs/metrics.md](docs/metrics.md).
+  and about 4 more minutes to the full graph of offerings A and B (seven contracts). The
+  one-graph deploy of all 15, wired, took 2 min 49 s. Files:
+  [docs/metrics.md](docs/metrics.md), [docs/one-graph-run.md](docs/one-graph-run.md).
 
 ## Criterion 2: Technical quality (25 points)
 

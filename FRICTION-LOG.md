@@ -41,7 +41,7 @@ Times are wall clock, UTC, 2026-12-06, between the failing command and the first
 
 - **Blocked:** hooks run one by one and each one's args are checked just before it is sent, so a bad arg in hook 2 leaves hook 1 applied on-chain. The deploy output says `Recover with: ctg wire`, but `ctg wire` starts again from hook 1, and our contract refuses a second `initialize` (`AlreadyInitialized`).
 - **Cost:** about 2.5 min (08:01:00 to 08:03:28): `ctg deploy --force` twice, 14 contracts left unused on testnet.
-- **Got past it:** `ctg deploy --force` for a clean graph. For offering C, added later, `ctg deploy vault_c --no-wire` and a script that wires it ([scripts/upgrade-demo.mjs](scripts/upgrade-demo.mjs)).
+- **Got past it:** `ctg deploy --force` for a clean graph. For offering C, added later, `ctg deploy vault_c --no-wire` and a script that wires it ([scripts/upgrade-demo.mjs](scripts/upgrade-demo.mjs)); D and E the same way. Once every hook's args were right, all five offerings (15 contracts, 14 hooks) deployed and wired in one `ctg deploy` with no failure on 2026-12-10 ([docs/one-graph-run.md](docs/one-graph-run.md)): the friction is about recovering from a failed hook, not about the graph's size.
 - **Would close it:** check the args of every hook before the first transaction, and add `ctg wire --from <contract.method>`.
 - **Contributed:** [Dione-b/caatinga#390](https://github.com/Dione-b/caatinga/pull/390) adds `ctg wire --from <contract.method>`, which resumes wiring at the hook that failed, and makes `ctg deploy` and `ctg wire` print that exact command, tested on testnet; checking every hook's args before the first transaction is left for a follow-up.
 
