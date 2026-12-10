@@ -68,9 +68,10 @@ All on Stellar testnet, every step a signed transaction with its hash:
   [docs/upgrade-run.md](docs/upgrade-run.md), terminal recording in
   [docs/recordings/](docs/recordings/) (replay on macOS: `script -p docs/recordings/upgrade-rollback.typescript`).
 
-The three recorded vaults run v1 on-chain: A and B were deployed before v2
-existed, and C was rolled back to v1 at the end of the demo. The source in this
-repository is v2, so a fresh `ctg deploy` creates v2 vaults; the v1 and v2 WASM
+Of the five recorded vaults, three run v1 on-chain: A and B were deployed before
+v2 existed, and C was rolled back to v1 at the end of the demo. D and E were
+deployed later and run v2 (WASM `cf61a839…`). The source in this repository is
+v2, so a fresh `ctg deploy` creates v2 vaults; the v1 and v2 WASM
 used on testnet are kept in [deploy/wasm/](deploy/wasm/).
 
 The deployed contract IDs and WASM hashes are in
