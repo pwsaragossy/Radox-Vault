@@ -5,7 +5,10 @@
 //!
 //! The vault's own authorization of the USDC transfers that yield_distributor
 //! and maturity_settlement make on its behalf is proven in the full-cycle test:
-//! there `pay_coupon` and `mature` run with only the admin's signature. The
+//! there `pay_coupon` (period 0, split given by the admin),
+//! `pay_coupon_pro_rata` (period 1, split computed by the vault from the
+//! security-token balances it finds through the sale) and `mature` run with
+//! only the admin's signature. The
 //! other steps, `recover` in the default path among them, run with every
 //! signature mocked.
 
@@ -153,9 +156,11 @@ fn full_lifecycle_raise_coupons_maturity_settlement() {
     w.usdc_admin.mint(&w.borrower, &(2 * COUPON)); // the borrower earned the coupons elsewhere
     w.vault.pay_in(&1, &(COUPON + PRINCIPAL));
     e.ledger().set_sequence_number(DUE1);
-    let auth = admin_only(&w, "pay_coupon", (1u32, r.clone(), a.clone(), w.treasury.clone(), 0i128).into_val(e));
+    // v3 path: the vault reads the real sale's offer for the security token
+    // and computes the 60/40 split from the holders' balances itself.
+    let auth = admin_only(&w, "pay_coupon_pro_rata", (1u32, r.clone(), w.treasury.clone(), 0i128).into_val(e));
     e.mock_auths(&auth);
-    w.vault.pay_coupon(&1, &r, &a, &w.treasury, &0);
+    w.vault.pay_coupon_pro_rata(&1, &r, &w.treasury, &0);
 
     let auth = admin_only(&w, "mature", (PRINCIPAL,).into_val(e));
     e.mock_auths(&auth);

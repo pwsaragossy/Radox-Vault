@@ -238,7 +238,7 @@ const isAdmin = { matcher: "contains" as const, value: st.accounts.admin };
 const notPaused = "false";
 const smoke = (x: "a" | "b" | "c" | "d" | "e") => [
   { contract: `vault_${x}`, method: "state", expect: VAULT_STATE },
-  { contract: `vault_${x}`, method: "version", expect: { matcher: "matches" as const, value: "^[12]$" } }, // v1 recorded, v2 from source
+  { contract: `vault_${x}`, method: "version", expect: { matcher: "matches" as const, value: "^[123]$" } }, // v1 recorded, v2 deployed, v3 on graph vault_b
   { contract: `vault_${x}`, method: "config", expect: { matcher: "contains" as const, value: st.accounts.trustee } },
   {
     contract: `vault_${x}`,

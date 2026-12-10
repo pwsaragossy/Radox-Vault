@@ -741,8 +741,8 @@
         },
         "vault_b": {
           "contractId": "CAKKTB6RGL7SYRBQOXI2FW66CFB66KCPZL2YKW63NA7OQF2H3OTMLENT",
-          "wasmHash": "cf61a8398fbb87e593914b3887b42f85a5c6bf29b9ca4e9a527623c1e9dc28df",
-          "deployedAt": "2026-12-10T09:18:40.111Z",
+          "wasmHash": "34f2094687e87d7bd89c01f7f9521b0f5568cbe0ccdaef1b54c305fc142acdf6",
+          "deployedAt": "2026-12-10T09:53:13.600Z",
           "sourcePath": "contracts/repayment_vault",
           "wasmPath": "contracts/repayment_vault/target/wasm32v1-none/release/repayment_vault.wasm",
           "dependencies": [
@@ -756,13 +756,32 @@
             "distributor": "CAQZO6ZLUCXS6ATIPMQO7CZ6VDRMONGBA4MLZX6BJ2FUWHNW32FVENXW",
             "settlement": "CD5H6KYBDYBS5NMUER2TPCO435TS4OO2DZD7XCA4NIUJCOSJL3XNDWQU"
           },
+          "history": [
+            {
+              "contractId": "CAKKTB6RGL7SYRBQOXI2FW66CFB66KCPZL2YKW63NA7OQF2H3OTMLENT",
+              "wasmHash": "cf61a8398fbb87e593914b3887b42f85a5c6bf29b9ca4e9a527623c1e9dc28df",
+              "deployedAt": "2026-12-10T09:18:40.111Z",
+              "supersededAt": "2026-12-10T09:53:13.602Z",
+              "reason": "upgrade",
+              "upgradeType": "in-place",
+              "metadata": {
+                "gitCommit": "b1b7c59e000b1a349029f1d7019f68fa7a04e0c5",
+                "rustcVersion": "rustc 1.99.1 (58cf8f9c3 2026-10-13)",
+                "caatingaVersion": "3.14.0",
+                "network": "testnet-graph",
+                "timestamp": "2026-12-10T09:18:40.109Z",
+                "checksum": "cf61a8398fbb87e593914b3887b42f85a5c6bf29b9ca4e9a527623c1e9dc28df"
+              }
+            }
+          ],
+          "upgradeStrategy": "in-place",
           "metadata": {
-            "gitCommit": "b1b7c59e000b1a349029f1d7019f68fa7a04e0c5",
+            "gitCommit": "2f416022165cb8d0fef1317239006222b85cf3c6",
             "rustcVersion": "rustc 1.99.1 (58cf8f9c3 2026-10-13)",
             "caatingaVersion": "3.14.0",
             "network": "testnet-graph",
-            "timestamp": "2026-12-10T09:18:40.109Z",
-            "checksum": "cf61a8398fbb87e593914b3887b42f85a5c6bf29b9ca4e9a527623c1e9dc28df"
+            "timestamp": "2026-12-10T09:53:13.600Z",
+            "checksum": "34f2094687e87d7bd89c01f7f9521b0f5568cbe0ccdaef1b54c305fc142acdf6"
           }
         },
         "sale_c": {
