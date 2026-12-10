@@ -188,7 +188,7 @@ Found in an independent review. None is fixed in the recorded contracts.
 | `mark_settled` needs a settlement balance of exactly zero | anyone can block it by sending 1 stroop, until the settlement admin withdraws it |
 | Only `disburse` leaves Funded | if the trustee never acts, investors have no refund |
 | Default looks only at what was paid in for that period | paying everything into period 0 still allows default on period 1 |
-| After a full release, a default finds the vault empty | what protects the holders is the loan's collateral, enforced off-chain. Its proceeds can be sent to the vault (a plain USDC transfer; `pay_in` needs the borrower), and `recover` then pays them out pro rata. This path is covered by the code, not by a testnet run |
+| After a full release, a default finds the vault empty | what protects the holders is the loan's collateral, enforced off-chain. Its proceeds can be sent to the vault (a plain USDC transfer; `pay_in` needs the borrower), and `recover` sends the whole vault balance to settlement for a pro-rata payout (test `recover_sends_everything_to_settlement`, with a `pay_in` after default). A transfer from someone other than the borrower is not exercised by any test or testnet run |
 
 Also:
 
