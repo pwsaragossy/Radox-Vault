@@ -49,6 +49,7 @@ Times are wall clock, UTC, 2026-12-06, between the failing command and the first
 - **Cost:** under 1 min (08:20:17 to 08:20:54): one extra script.
 - **Got past it:** [scripts/testnet-hashes.mjs](scripts/testnet-hashes.mjs) reads each call's hash from Horizon. An earlier version of this item said Stellar CLI 30 does not print the hash. That was wrong: it does, on standard error, and our own run script discarded it.
 - **Would close it:** print the hash after each submitted transaction and record the deploy and upgrade hashes in `caatinga.artifacts.json`.
+- **Contributed:** [Dione-b/caatinga#389](https://github.com/Dione-b/caatinga/pull/389) makes `ctg invoke` print the hash and explorer link of every submitted call (part of issue #385), tested on testnet; deploy and upgrade hashes are left for a follow-up.
 
 ## 6. `ctg rollback` cannot undo an in-place upgrade
 
