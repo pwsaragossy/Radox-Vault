@@ -1,4 +1,5 @@
-// Two offerings on testnet, seven contracts, one dependency graph.
+// Offerings A and B by default (seven contracts, one dependency graph); C, D and E opt in
+// (15 contracts in the recorded deploy).
 //
 //   offering A (full cycle):   sale_a, settlement_a, vault_a
 //   offering B (default path): sale_b, settlement_b, vault_b

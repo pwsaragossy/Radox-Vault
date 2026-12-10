@@ -31,6 +31,9 @@ listed below.
 |---|---|---|
 | aa4cc8a | `rust-toolchain.toml` in each of the three, Rust 1.86.0 to 1.91.1 | one toolchain for all four contracts; 1.91 is the minimum Rust of current soroban-sdk releases. All 284 tests pass unchanged on 1.91.1 (`docs/imported-tests.txt`) |
 
+These three contracts come from the Radox platform, which has tracked its own contract
+deployments with Caatinga since July 2026, in its private repositories.
+
 The source repository was published as read-only ("All rights reserved").
 In this repository the same code is released under Apache-2.0 by its owner.
 

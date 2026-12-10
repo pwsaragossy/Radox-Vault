@@ -4,16 +4,18 @@ A private-credit offering on Soroban, from raise to repayment or default, with
 four contracts that [Caatinga](https://github.com/Dione-b/caatinga) builds,
 deploys, wires, smoke-tests, upgrades and checks in CI.
 
-Built for the Caatinga Bounties hackathon, Multi-Contract track. Three of the
-contracts existed before the event and are imported unchanged; the fourth,
-`repayment_vault`, is new. [PRE-EXISTING.md](PRE-EXISTING.md) says exactly which
-is which.
+Built for the Caatinga Bounties hackathon, Multi-Contract & Composable DeFi track.
+Three of the contracts come from the Radox platform and are imported unchanged; the
+fourth, `repayment_vault`, is new. [PRE-EXISTING.md](PRE-EXISTING.md) says exactly
+which is which.
 
-Before its first publication, this repository's history was redacted to remove a
-local machine path from two documentation files. No contract, test, script or
-deploy record changed; dates, authors and messages are the same. Some commit hashes
-changed, and [docs/history-redaction.md](docs/history-redaction.md) maps every old
-hash (including the two that `caatinga.artifacts.json` still cites) to its new one.
+Evidence: [FRICTION-LOG.md](FRICTION-LOG.md) · [docs/metrics.md](docs/metrics.md) ·
+[docs/doctor-first.txt](docs/doctor-first.txt) → [docs/doctor-final.txt](docs/doctor-final.txt) ·
+[testnet runs](#proof-on-testnet).
+
+History note: before publication, a local machine path was removed from two
+documentation files; no contract, test or deploy record changed. Old → new commit
+hashes: [docs/history-redaction.md](docs/history-redaction.md).
 
 ## What it does
 
@@ -48,7 +50,7 @@ grace before default, cumulative and capped at about 30 days.
 | `ctg upgrade` | vault v1 → v2 in place, same contract ID, storage intact |
 | `ctg rollback` | tried; it only rewrites the artifacts file, so the on-chain rollback is `ctg upgrade` with the saved v1 WASM ([FRICTION-LOG.md](FRICTION-LOG.md) #6) |
 | `ctg ci run` | doctor + smoke, inside [scripts/ci.sh](scripts/ci.sh) and [the workflow](.github/workflows/ci.yml) |
-| `ctg status`, `ctg doctor` | first run [docs/doctor-first.txt](docs/doctor-first.txt), final run [docs/doctor-final.txt](docs/doctor-final.txt) |
+| `ctg status`, `ctg doctor` | first run [docs/doctor-first.txt](docs/doctor-first.txt), final run [docs/doctor-final.txt](docs/doctor-final.txt) (2026-12-06, offerings A–C, `Status: ready`; its ✗ lines are bindings, not configured on purpose) |
 
 Time to first deploy, commands used and skipped, and versions: [docs/metrics.md](docs/metrics.md).
 
@@ -97,7 +99,7 @@ node scripts/fresh-artifacts.mjs      # empty artifacts file (the recorded one s
 node scripts/setup-testnet.mjs        # 6 CLI identities, token issuer with clawback, SACs, trustlines, testnet USDC
 node scripts/schedule.mjs 150 210 12  # due ledgers ~12 and ~17 min ahead, 12 ledgers of grace
 npx ctg build
-npx ctg deploy --network testnet --source rcl-admin   # 7 contracts, wired by postDeploy
+npx ctg deploy --network testnet --source rcl-admin   # 7 contracts (A and B), wired by postDeploy; the recorded deploy has 15 (A–E)
 npx ctg smoke --network testnet --source rcl-admin
 node scripts/lifecycle.mjs            # offering A full cycle and offering B default; waits for the due ledgers
 ```
@@ -195,11 +197,6 @@ scripts/            setup, schedule, lifecycle, upgrade demo, hashes, TTL, CI
 docs/               testnet runs with hashes, first and final ctg doctor, metrics, terminal recording
 FRICTION-LOG.md     what slowed us down in Caatinga, and how we got past it
 ```
-
-Before the first publication, a local machine path was removed from two files in the Git
-history; dates, authors and messages are unchanged. What changed, and the old → new commit
-hashes that `caatinga.artifacts.json` and `docs/doctor-final.txt` still cite, are in
-[docs/history-redaction.md](docs/history-redaction.md).
 
 ## License
 

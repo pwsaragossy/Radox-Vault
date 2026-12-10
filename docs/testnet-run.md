@@ -25,7 +25,7 @@ Schedule: due ledgers 6104245 and 6104305, grace 12 ledgers. Each offering raise
 | settlement_b | [CAICERNFKRJJOCLZ5DHFA26KE3I74N3VRFOJY7S2CQVZ2UNJYXJFTBRP](https://stellar.expert/explorer/testnet/contract/CAICERNFKRJJOCLZ5DHFA26KE3I74N3VRFOJY7S2CQVZ2UNJYXJFTBRP) | `40644ca478beedc5…` |
 | vault_b | [CB2NFYD23OMHJ47VLMA7B5BBJK2Q2WJP3XR4FTDBA3FPKGZX6YIPHC3U](https://stellar.expert/explorer/testnet/contract/CB2NFYD23OMHJ47VLMA7B5BBJK2Q2WJP3XR4FTDBA3FPKGZX6YIPHC3U) | `00083fcf4acdf121…` |
 
-Smoke after wire, at the time of this run: `ctg smoke` 8/8 reads (state, version, config, links on both vaults). The smoke has 24 reads since the CI stage.
+Smoke after wire, at the time of this run: `ctg smoke` 8/8 reads (state, version, config, links on both vaults). The smoke had 24 reads from the CI stage (offerings A–C); today it has 18 on a fresh deploy and 40 on the recorded one (README).
 
 ## Every signed call, in order
 
