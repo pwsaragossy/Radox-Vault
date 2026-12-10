@@ -28,8 +28,13 @@ the money lands in the vault, a trustee releases it to the borrower, the
 borrower pays coupons and principal back into the vault, and the vault pays it
 out. If the borrower misses a payment past its grace, the trustee declares
 default and sends what is left in the vault to the settlement contract, which
-pays the holders. Who receives how much is decided by the admin, not computed
-on-chain: see [Trust model](#trust-model).
+pays the holders. Since v3 the coupon split can be computed on-chain:
+`pay_coupon_pro_rata` reads each listed holder's balance of the offering's token
+and pays it `coupon × balance / principal`, refusing a list that leaves any token
+out or names an address twice. The admin still lists the holders (a token
+contract cannot enumerate them) and triggers every payment, and keeps
+`pay_coupon`, with a split of the admin's own, for what a formula cannot express
+(tax withholding, a frozen holder, a clawback): see [Trust model](#trust-model).
 
 | Contract | Role | Origin |
 |---|---|---|
@@ -41,7 +46,8 @@ on-chain: see [Trust model](#trust-model).
 Vault states: `0` Raising → `1` Funded → `2` Disbursed → `3` Repaying →
 `4` Matured → `5` Settled, or `6` Defaulted → `7` Recovered (`8` Refunding
 if the raise fails). v2 adds `extend_grace`: the trustee can grant a period more
-grace before default, cumulative and capped at about 30 days.
+grace before default, cumulative and capped at about 30 days. v3 adds
+`pay_coupon_pro_rata`.
 
 ## Architecture
 
@@ -56,8 +62,9 @@ flowchart LR
   trustee([Trustee]) -- "disburse" --> vault
   vault -- "USDC, only to the borrower" --> bor([Borrower])
   bor -- "pay_in (signs the vault call)" --> vault
-  vault -- "pay_coupon → distribute<br/>(pre-authorized transfers)" --> dist[yield_distributor]
-  dist -- "coupon to the recipients<br/>the admin lists" --> hold([Token holders])
+  vault -- "pay_coupon or pay_coupon_pro_rata<br/>→ distribute (pre-authorized transfers)" --> dist[yield_distributor]
+  dist -- "coupon to the holders the admin lists:<br/>split given, or computed from balances" --> hold([Token holders])
+  vault -. "pay_coupon_pro_rata reads<br/>token + balances" .-> sale
   vault -- "mature or recover → deposit<br/>(pre-authorized transfer)" --> settle[maturity_settlement]
   settle -- "settle_batch: principal,<br/>tokens burned" --> hold
 ```
@@ -91,7 +98,7 @@ one vault at a time and wired by script ([FRICTION-LOG.md](FRICTION-LOG.md) #4).
 | `postDeploy` wiring (`ctg wire`) | `settlement.initialize`, `sale.create` with the vault as the receiving company, `vault.configure` with the terms, for each offering: 14 hooks for all five in one run ([docs/one-graph-run.md](docs/one-graph-run.md)) |
 | `smoke.reads` with `matches`, `contains` | one set of reads per offering deployed, 18 for a fresh deploy (offerings A and B, 7 contracts) and 40 for each recorded 15-contract deploy (offerings A to E, staged and one graph): each vault links to its own sale, the distributor and its settlement, each sale pays into its own vault; they hold for a fresh deploy and after the full run |
 | `ctg build` with `buildFeatures` | every contract builds with `--no-default-features --features testnet` |
-| `ctg upgrade` | vault v1 → v2 in place, same contract ID, storage intact |
+| `ctg upgrade` | vault v1 → v2 in place, same contract ID, storage intact; v2 → v3 on the one-graph `vault_b` |
 | `ctg rollback` | tried; it only rewrites the artifacts file, so the on-chain rollback is `ctg upgrade` with the saved v1 WASM ([FRICTION-LOG.md](FRICTION-LOG.md) #6) |
 | `ctg ci run` | doctor + smoke, inside [scripts/ci.sh](scripts/ci.sh) and [the workflow](.github/workflows/ci.yml) |
 | `ctg status`, `ctg doctor` | first run [docs/doctor-first.txt](docs/doctor-first.txt), final run [docs/doctor-final.txt](docs/doctor-final.txt) (2026-12-06, offerings A–C, `Status: ready`). Its ✗ lines are expected: bindings are not configured on purpose (no frontend), and `local cf61a839 vs artifact 00083fcf` means the recorded vaults run v1 while the source is v2 (see below) |
@@ -112,7 +119,7 @@ npm run verify
 It confirms that every transaction hash cited in the Markdown files here and in `docs/` exists on
 testnet and succeeded (121 today), that each contract in `caatinga.artifacts.json`
 (15 in the staged deploy, 15 in the one-graph deploy) is on-chain running the WASM the
-artifacts record (fetched and hashed, not trusted), and that the saved v1/v2 vault WASM in `deploy/wasm/` is what runs.
+artifacts record (fetched and hashed, not trusted), and that the saved v1/v2/v3 vault WASM in `deploy/wasm/` is what runs where the docs say.
 Any mismatch prints ✗ and exits 1 ([scripts/verify.mjs](scripts/verify.mjs)).
 
 All on Stellar testnet, every step a signed transaction with its hash:
@@ -130,7 +137,7 @@ All on Stellar testnet, every step a signed transaction with its hash:
 Of the five vaults in the staged deploy, three run v1 on-chain: A and B were deployed
 before v2 existed, and C was rolled back to v1 at the end of the demo. D and E were
 deployed later and run v2 (WASM `cf61a839…`). The source in this repository is
-v2, so a fresh `ctg deploy` creates v2 vaults (all five in the one-graph deploy run v2); the v1 and v2 WASM
+v3, so a fresh `ctg deploy` creates v3 vaults. The one-graph deploy created v2 vaults; its `vault_b` was then upgraded in place to v3 (WASM `34f20946…`). The v1, v2 and v3 WASM
 used on testnet are kept in [deploy/wasm/](deploy/wasm/).
 
 The deployed contract IDs and WASM hashes are in
@@ -174,6 +181,13 @@ WITH_OFFERING_C=1 VAULT_C_WASM=deploy/wasm/repayment_vault_v1.wasm \
 node scripts/upgrade-demo.mjs         # ~7 min: v1 -> v2, extend_grace, v2 -> v1
 ```
 
+Vault v3 and the pro-rata coupon, on offering B of the one-graph deploy:
+
+```bash
+ONE_GRAPH=1 node scripts/pro-rata-demo.mjs setup   # ctg upgrade vault_b to v3, raise, disburse, pay in
+ONE_GRAPH=1 node scripts/pro-rata-demo.mjs pay     # waits for period 0's due ledger, then pays pro rata
+```
+
 The CI smoke reads the live testnet deploy, so a testnet reset turns it red
 until the contracts are deployed again with the steps above.
 
@@ -211,7 +225,7 @@ The vault enforces the order of events and who may trigger each one. It does
 
 | Role | Can | Cannot |
 |---|---|---|
-| Admin (vault) | set the terms once; pay each coupon to **any addresses in any split** that adds up to the coupon, plus a fee to any address of up to 70% of the batch; send the principal to settlement; **replace the vault's code** | with the current code, pay a coupon before it is due or twice (an upgrade removes every limit) |
+| Admin (vault) | set the terms once; pay each coupon either pro rata to token balances (`pay_coupon_pro_rata`: the vault computes each share from the holders the admin lists) or to **any addresses in any split** that adds up to the coupon (`pay_coupon`), plus a fee to any address of up to 70% of the batch; send the principal to settlement; **replace the vault's code** | with the current code, pay a coupon before it is due or twice; on the pro-rata path, pay a holder anything but its share, or leave out any token (an upgrade removes every limit) |
 | Trustee | release the raise (only to the borrower), extend grace, declare default on an unpaid period, send what is left to settlement; after declaring default, never send it, which leaves the money in the vault | send money anywhere but the borrower or settlement |
 | Settlement admin | choose who `settle_batch` pays and how much (it burns their tokens); **`withdraw` the money to any address**; before the first settlement, **`refund` it back into the vault, where only an upgrade can move it**; after either, `mark_settled` still marks a Matured vault Settled; pause (blocks `mature`, `recover` and every payout); replace its code | |
 | Sale admin | **replace the sale's code**, including while it holds the raise; freeze a buyer, which blocks their refund and token claim; take the security tokens out of the sale before it closes, leaving buyers unable to claim | |
@@ -229,19 +243,22 @@ deploy all of these admins, and the issuer, are one key.
 |---|---|---|
 | **Dependency upgrades** | All four contracts can be upgraded in place by their admin (`upgrade` in each). The vault keeps the sale, distributor and settlement addresses it got in its constructor and has no way to change them. An upgrade keeps the address, so the vault keeps calling it; if new code changes `distribute`, `deposit` or `get_raise`, or the transfers they make, the vault's calls fail and only an upgrade of the vault can follow. | Upgrades are in-place, so no link breaks by address. After an upgrade, `ctg smoke` re-checks the addresses each vault links to and that `get_raise` still answers; a changed `distribute` or `deposit` shows up only in [integration/tests/lifecycle.rs](integration/tests/lifecycle.rs). The vault's own upgrade was exercised on testnet (v1 → v2 → v1, same address, storage intact: [docs/upgrade-run.md](docs/upgrade-run.md)). `ctg doctor` flags a vault whose deployed WASM differs from source. |
 | **One shared distributor** | Every offering pays coupons through the same `yield_distributor`. | Its pause or upgrade reaches every vault at once; stated in the [Trust model](#trust-model). |
-| **Reentrancy** | The vault calls the sale, the distributor, the settlement and the USDC contract. | The Soroban host blocks reentrant calls, direct or indirect ([Stellar smart-contract security guide](https://github.com/stellar/stellar-dev-skill/blob/40801dbb526ba3f53faa5fc73daef5efc9ce9f9e/skills/smart-contracts/security.md#what-the-platform-rules-out)). The vault also writes its state before every external call (checks-effects-interactions: `disburse`, `pay_coupon`, `mature`, `recover`), so a failed call reverts the whole transaction with no half-written state. |
-| **Cross-contract authorization** | The distributor and the settlement move USDC out of the vault one call below the vault's own. | The vault pre-authorizes exactly those transfers, per recipient and amount, with `authorize_as_current_contract`: only those exact transfers (same recipient, same amount) can be made in that call. This holds by construction and has no negative test; an admin upgrade of the vault can change it. Tests: `pay_coupon_with_only_the_admin_signing` (the admin signs only the vault call, and the distributor's transfers still go through), `only_the_borrower_pays_in_and_must_sign_the_vault_call` (a signature on the USDC transfer alone is refused), `only_the_admin_pays_a_coupon`, `only_the_admin_matures`, `only_the_trustee_recovers`, and the four-contract test [integration/tests/lifecycle.rs](integration/tests/lifecycle.rs). |
+| **Reentrancy** | The vault calls the sale, the distributor, the settlement and the USDC contract. | The Soroban host blocks reentrant calls, direct or indirect ([Stellar smart-contract security guide](https://github.com/stellar/stellar-dev-skill/blob/40801dbb526ba3f53faa5fc73daef5efc9ce9f9e/skills/smart-contracts/security.md#what-the-platform-rules-out)). The vault also writes its state before every external call (checks-effects-interactions: `disburse`, `pay_coupon`, `pay_coupon_pro_rata`, `mature`, `recover`), so a failed call reverts the whole transaction with no half-written state. |
+| **Cross-contract authorization** | The distributor and the settlement move USDC out of the vault one call below the vault's own. | The vault pre-authorizes exactly those transfers, per recipient and amount, with `authorize_as_current_contract`: only those exact transfers (same recipient, same amount) can be made in that call. This holds by construction and has no negative test; an admin upgrade of the vault can change it. Tests: `pay_coupon_with_only_the_admin_signing` (the admin signs only the vault call, and the distributor's transfers still go through), `only_the_borrower_pays_in_and_must_sign_the_vault_call` (a signature on the USDC transfer alone is refused), `only_the_admin_pays_a_coupon`, `only_the_admin_pays_a_pro_rata_coupon`, `only_the_admin_matures`, `only_the_trustee_recovers`, and the four-contract test [integration/tests/lifecycle.rs](integration/tests/lifecycle.rs). |
 | **Trust in the admins** | Upgrades, payout splits and `withdraw` are admin powers. | Deliberate for a security token (freeze, clawback, upgrade when rules change); every power is listed in the [Trust model](#trust-model). |
 
 ## Known limits
 
-Found in an independent review. None is fixed in the recorded contracts.
+Found in an independent review, plus the limits of the v3 pro-rata path. None is fixed in the recorded contracts.
 
 | Limit | Effect |
 |---|---|
 | A zero coupon is accepted by `configure`, but the distributor refuses a zero amount | no coupon can be paid, so no maturity; if the borrower repaid the principal there is no default either. Only an upgrade frees the money |
 | The coupon fee comes out of the vault balance | with no extra balance, the fee eats into the principal: `mature` fails and default cannot be declared unless the borrower pays extra |
 | The distributor takes at most 30 recipients and the vault pays a period in one call | an offering with more than 30 holders cannot pay a coupon (the error shows as `AlreadyConfigured`, the code of the distributor's `BatchTooLarge`) |
+| `pay_coupon_pro_rata` needs the listed balances to add up to `principal` exactly | it assumes one token per stroop of principal (the sale's 1:1 price) and a token used by this offering only; tokens still unclaimed in the sale, burned, or of the same asset from another offering make it refuse (`HoldersMismatch`), and the admin falls back to `pay_coupon` |
+| `pay_coupon_pro_rata` reads a balance for every listed address | a listed account with no trustline for the token fails the whole call (the token contract's error `#13`, seen in simulation on testnet); a holder with a trustline and zero balance is skipped |
+| `pay_coupon_pro_rata` rounds each share down | the remainder, under one stroop per holder per period, stays in the vault; after maturity only an upgrade moves it (as the next row) |
 | `mature` can send less than the vault holds | the rest stays in the vault: only an upgrade can move it after Matured, Settled or Recovered |
 | `mark_settled` needs a settlement balance of exactly zero | anyone can block it by sending 1 stroop, until the settlement admin withdraws it |
 | Only `disburse` leaves Funded | if the trustee never acts, investors have no refund |
@@ -266,7 +283,7 @@ Also:
 contracts/          token_sale, yield_distributor, maturity_settlement (imported), repayment_vault (new)
 integration/        the four contracts as WASM in one test: full cycle and default path
 caatinga.config.ts  the graph, wiring and smoke reads
-deploy/             public testnet addresses, ledger schedule, saved v1/v2 vault WASM
+deploy/             public testnet addresses, ledger schedule, saved v1/v2/v3 vault WASM
 scripts/            setup, schedule, lifecycle, upgrade demo, hashes, TTL, CI
 docs/               testnet runs with hashes, first and final ctg doctor, metrics, terminal recording
 FRICTION-LOG.md     what slowed us down in Caatinga, and how we got past it

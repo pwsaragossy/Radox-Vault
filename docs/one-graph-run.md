@@ -44,7 +44,9 @@ and after the change: byte-identical).
 - The deploy prints "WASM for vault_x may be stale": a file-time check only. The vault
   WASM deployed is `cf61a839`, the same as
   [deploy/wasm/repayment_vault_v2.wasm](../deploy/wasm/repayment_vault_v2.wasm), and
-  `ctg build` from the current source produces that same hash.
+  `ctg build` from the source of that day produced that same hash. The source is v3
+  now, and `vault_b` was later upgraded to it in place
+  ([pro-rata-run.md](pro-rata-run.md)); the table below is the deploy as it was made.
 
 ## Contracts
 

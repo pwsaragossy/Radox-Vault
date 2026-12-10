@@ -49,9 +49,9 @@ the hackathon, in the 44 commits that follow the license commit (2026-12-05 to 2
 
 | New in the hackathon | Size | Where |
 |---|---|---|
-| `repayment_vault`, the contract that composes the other three | 707 lines | [contracts/repayment_vault/src/lib.rs](contracts/repayment_vault/src/lib.rs) |
-| Its unit tests, including cross-contract authorization | 44 tests, 889 lines | `contracts/repayment_vault/src/test.rs` |
-| Integration test of the four contracts together | 2 tests | [integration/tests/lifecycle.rs](integration/tests/lifecycle.rs) |
+| `repayment_vault`, the contract that composes the other three (v3) | 808 lines | [contracts/repayment_vault/src/lib.rs](contracts/repayment_vault/src/lib.rs) |
+| Its unit tests, including cross-contract authorization and the pro-rata coupon | 51 tests, 1,052 lines | `contracts/repayment_vault/src/test.rs` |
+| Integration test of the four contracts together, both coupon paths | 2 tests | [integration/tests/lifecycle.rs](integration/tests/lifecycle.rs) |
 | The Caatinga graph: dependencies, 14 wiring hooks, 40 smoke reads | 292 lines | [caatinga.config.ts](caatinga.config.ts) |
 | Testnet setup, lifecycle runs, upgrade demo, TTL renewal, `verify` | 1,009 lines | [scripts/](scripts/) |
 | Every testnet deploy and run: 30 contracts, 121 cited transactions | | [docs/](docs/), [caatinga.artifacts.json](caatinga.artifacts.json) |
@@ -109,8 +109,10 @@ the hackathon, in the 44 commits that follow the license commit (2026-12-05 to 2
 
 ## Criterion 2: Technical quality (25 points)
 
-- **Tests.** 44 unit tests for the new vault and 284 tests for the three imported
-  contracts, all passing. Integration test of the four contracts together:
+- **Tests.** 51 unit tests for the new vault and 284 tests for the three imported
+  contracts, all passing. Integration test of the four contracts together, where period 0
+  is paid with the admin's split and period 1 with the split the vault computes from the
+  real sale's token balances:
   [integration/tests/lifecycle.rs](integration/tests/lifecycle.rs).
 - **Real network runs.** Every step of the loan lifecycle on testnet, with its hash:
   [docs/testnet-run.md](docs/testnet-run.md),
@@ -129,8 +131,12 @@ the hackathon, in the 44 commits that follow the license commit (2026-12-05 to 2
   the raise and the payments. Here a contract holds it, on a public network.
 - **What the vault enforces.** The order of events and who may trigger each: only the
   trustee releases the money, only to the borrower, and only after the target closed.
-  Who is paid how much is set by the admin and checked only in total, as the
-  [Trust model](README.md#trust-model) states.
+  Since v3 the vault can also compute who is paid how much: `pay_coupon_pro_rata`
+  reads each listed holder's token balance through the sale and pays
+  `coupon × balance / principal`, refusing a list that leaves out any token or repeats an
+  address. The admin still lists the holders and triggers each payment, and keeps the
+  manual `pay_coupon` for what a formula cannot express (tax withholding, a frozen
+  holder, a clawback), as the [Trust model](README.md#trust-model) states.
 - **The composition is the new part.** Four independent contracts become one loan that
   can be deployed, upgraded and checked as a unit, through one Caatinga graph.
 - **Relevance.** The three imported contract families already run on Stellar mainnet at
@@ -172,4 +178,4 @@ the hackathon, in the 44 commits that follow the license commit (2026-12-05 to 2
   v1 WASM. Reported as item 6 of [FRICTION-LOG.md](FRICTION-LOG.md).
 - **Why does the final doctor show ✗ lines?** They are expected: frontend bindings are
   not configured because there is no frontend, and vaults A, B and C of the staged deploy
-  run v1 while the source is v2. The final status is `ready`.
+  run v1 while the source was v2 (it is v3 now). The final status is `ready`.
