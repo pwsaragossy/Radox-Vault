@@ -9,6 +9,12 @@ contracts existed before the event and are imported unchanged; the fourth,
 `repayment_vault`, is new. [PRE-EXISTING.md](PRE-EXISTING.md) says exactly which
 is which.
 
+Before its first publication, this repository's history was redacted to remove a
+local machine path from two documentation files. No contract, test, script or
+deploy record changed; dates, authors and messages are the same. Some commit hashes
+changed, and [docs/history-redaction.md](docs/history-redaction.md) maps every old
+hash (including the two that `caatinga.artifacts.json` still cites) to its new one.
+
 ## What it does
 
 One offering is one vault. Investors buy a security token in an escrow sale;
@@ -46,6 +52,9 @@ grace before default, cumulative and capped at about 30 days.
 
 Time to first deploy, commands used and skipped, and versions: [docs/metrics.md](docs/metrics.md).
 
+`ctg status` prints a "Bindings unknown" warning for each contract: the project has no
+frontend, so no `frontend.bindingsOutput` is configured. It is expected, not an error.
+
 ## Proof on testnet
 
 All on Stellar testnet, every step a signed transaction with its hash:
@@ -74,7 +83,7 @@ reads it; install it once with `rustup toolchain install 1.91.1 --target wasm32v
 [Stellar CLI](https://developers.stellar.org/docs/tools/cli/install-cli) 30.0.1.
 
 ```bash
-git clone <this repo> && cd radox-credit-lifecycle
+git clone https://github.com/pwsaragossy/radox-credit-lifecycle && cd radox-credit-lifecycle
 npm ci --ignore-scripts          # @caatinga/cli 3.14.0, pinned
 bash scripts/ci.sh               # 328 unit tests, integration test, ctg ci run against the recorded deploy
 ```
