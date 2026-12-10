@@ -3,6 +3,9 @@
   "private": true,
   "license": "Apache-2.0",
   "type": "module",
+  "scripts": {
+    "verify": "node scripts/verify.mjs"
+  },
   "devDependencies": {
     "@caatinga/cli": "3.14.0"
   },

@@ -11,7 +11,7 @@ which is which.
 
 Evidence: [FRICTION-LOG.md](FRICTION-LOG.md) · [docs/metrics.md](docs/metrics.md) ·
 [docs/doctor-first.txt](docs/doctor-first.txt) → [docs/doctor-final.txt](docs/doctor-final.txt) ·
-[testnet runs](#proof-on-testnet). The Caatinga project inside is named
+[testnet runs](#proof-on-testnet), checkable in one command: `npm run verify`. The Caatinga project inside is named
 `radox-credit-lifecycle` (`caatinga.config.ts`), as recorded in its artifacts.
 
 History note: before publication, a local machine path was removed from two
@@ -59,6 +59,18 @@ Time to first deploy, commands used and skipped, and versions: [docs/metrics.md]
 frontend, so no `frontend.bindingsOutput` is configured. It is expected, not an error.
 
 ## Proof on testnet
+
+Check all of it yourself, with no keys (Node 22 and the Stellar CLI, ~25 s):
+
+```bash
+npm run verify
+```
+
+It confirms that every transaction hash cited in this README and in `docs/` exists on
+testnet and succeeded (92 today), that each of the 15 contracts in
+`caatinga.artifacts.json` is on-chain running the WASM the artifacts record (fetched and
+hashed, not trusted), and that the saved v1/v2 vault WASM in `deploy/wasm/` is what runs.
+Any mismatch prints ✗ and exits 1 ([scripts/verify.mjs](scripts/verify.mjs)).
 
 All on Stellar testnet, every step a signed transaction with its hash:
 
