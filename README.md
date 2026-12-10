@@ -66,7 +66,7 @@ Check all of it yourself, with no keys (Node 22 and the Stellar CLI, ~25 s):
 npm run verify
 ```
 
-It confirms that every transaction hash cited in this README and in `docs/` exists on
+It confirms that every transaction hash cited in the Markdown files here and in `docs/` exists on
 testnet and succeeded (92 today), that each of the 15 contracts in
 `caatinga.artifacts.json` is on-chain running the WASM the artifacts record (fetched and
 hashed, not trusted), and that the saved v1/v2 vault WASM in `deploy/wasm/` is what runs.
