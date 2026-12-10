@@ -6,8 +6,9 @@ deploys, wires, smoke-tests, upgrades and checks in CI.
 
 Built for the Caatinga Bounties hackathon, Multi-Contract & Composable DeFi track.
 Three of the contracts come from the Radox platform and are imported unchanged; the
-fourth, `repayment_vault`, is new. [PRE-EXISTING.md](PRE-EXISTING.md) says exactly
-which is which.
+fourth, `repayment_vault`, is new. The three run on Stellar mainnet at Radox, tracked
+with Caatinga. [PRE-EXISTING.md](PRE-EXISTING.md) says exactly which is which, with the
+mainnet links.
 
 Evidence: [FRICTION-LOG.md](FRICTION-LOG.md) · [docs/metrics.md](docs/metrics.md) ·
 [docs/doctor-first.txt](docs/doctor-first.txt) → [docs/doctor-final.txt](docs/doctor-final.txt) ·

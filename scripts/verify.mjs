@@ -1,6 +1,7 @@
 #!/usr/bin/env node
 // Checks the recorded testnet run against the network, with no keys:
-//   1. every transaction hash cited in the root and docs/ Markdown exists and succeeded (Horizon);
+//   1. every transaction hash cited in the root and docs/ Markdown exists and succeeded (Horizon;
+//      links to the public explorer are checked on mainnet, the rest on testnet);
 //   2. every contract in caatinga.artifacts.json is on-chain and runs the WASM the artifacts record
 //      (stellar contract fetch + sha256, the trustless check);
 //   3. the saved vault WASM files in deploy/wasm/ hash to the v1 and v2 the docs cite.
@@ -26,6 +27,8 @@ if (root !== PASSPHRASE) throw new Error(`Horizon is not testnet: ${root}`);
 const docs = [...readdirSync(".").filter((f) => f.endsWith(".md")), ...readdirSync("docs").filter((f) => f.endsWith(".md")).map((f) => join("docs", f))];
 const cited = new Set();
 for (const f of docs) for (const h of readFileSync(f, "utf8").match(/\b[0-9a-f]{64}\b/g) || []) cited.add(h);
+const mainnet = new Set();
+for (const f of docs) for (const m of readFileSync(f, "utf8").matchAll(/explorer\/public\/tx\/([0-9a-f]{64})/g)) { mainnet.add(m[1]); cited.delete(m[1]); }
 for (const h of wasmHashes) cited.delete(h);
 for (const f of readdirSync("deploy/wasm")) cited.delete(sha256(readFileSync(join("deploy/wasm", f))));
 console.log(`1. ${cited.size} transaction hashes cited in ${docs.join(", ")}`);
@@ -44,6 +47,15 @@ for (const h of cited) {
   else ok++;
 }
 console.log(`  ✓ ${ok}/${cited.size} found and successful`);
+if (mainnet.size) {
+  let okm = 0;
+  for (const h of mainnet) {
+    const r = await fetch(`https://horizon.stellar.org/transactions/${h}`);
+    if (r.status === 200 && (await r.json()).successful === true) okm++;
+    else fail(`mainnet ${h.slice(0, 12)}… not found or failed`);
+  }
+  console.log(`  ✓ ${okm}/${mainnet.size} mainnet transactions (PRE-EXISTING.md, production) found and successful`);
+}
 
 // 2. Contracts
 const dir = mkdtempSync(join(tmpdir(), "verify-"));
