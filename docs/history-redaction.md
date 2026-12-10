@@ -1,6 +1,6 @@
 # History redaction before first publication
 
-Before this repository was first made public (2026-12-09), two files in its history
+Before this repository was first published (the redaction ran on 2026-12-09), two files in its history
 contained the absolute path of the development machine's working folder, which named
 the local user account. Only those two files were changed, in every commit that held
 them, with `git filter-branch --tree-filter`:
