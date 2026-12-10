@@ -51,7 +51,7 @@ grace before default, cumulative and capped at about 30 days.
 | `ctg upgrade` | vault v1 → v2 in place, same contract ID, storage intact |
 | `ctg rollback` | tried; it only rewrites the artifacts file, so the on-chain rollback is `ctg upgrade` with the saved v1 WASM ([FRICTION-LOG.md](FRICTION-LOG.md) #6) |
 | `ctg ci run` | doctor + smoke, inside [scripts/ci.sh](scripts/ci.sh) and [the workflow](.github/workflows/ci.yml) |
-| `ctg status`, `ctg doctor` | first run [docs/doctor-first.txt](docs/doctor-first.txt), final run [docs/doctor-final.txt](docs/doctor-final.txt) (2026-12-06, offerings A–C, `Status: ready`; its ✗ lines are bindings, not configured on purpose) |
+| `ctg status`, `ctg doctor` | first run [docs/doctor-first.txt](docs/doctor-first.txt), final run [docs/doctor-final.txt](docs/doctor-final.txt) (2026-12-06, offerings A–C, `Status: ready`). Its ✗ lines are expected: bindings are not configured on purpose (no frontend), and `local cf61a839 vs artifact 00083fcf` means the recorded vaults run v1 while the source is v2 (see below) |
 
 Time to first deploy, commands used and skipped, and versions: [docs/metrics.md](docs/metrics.md).
 
