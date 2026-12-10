@@ -40,6 +40,27 @@ exactly the recorded WASM, and 3 of 3 cited mainnet transactions successful. Eac
    Stellar mainnet at Radox (versions differ: `token_sale` is v8 here, v7 on mainnet),
    tracked with Caatinga. The fourth, the vault, is new.
 
+## What was built in the hackathon
+
+The repository starts with one import commit (2026-12-05) of three Radox contracts,
+byte-identical to their public source ([PRE-EXISTING.md](PRE-EXISTING.md)). Their
+contract code is not changed anywhere after that. Everything below was written during
+the hackathon, in the 44 commits that follow the license commit (2026-12-05 to 2026-12-10).
+
+| New in the hackathon | Size | Where |
+|---|---|---|
+| `repayment_vault`, the contract that composes the other three | 707 lines | [contracts/repayment_vault/src/lib.rs](contracts/repayment_vault/src/lib.rs) |
+| Its unit tests, including cross-contract authorization | 44 tests, 889 lines | `contracts/repayment_vault/src/test.rs` |
+| Integration test of the four contracts together | 2 tests | [integration/tests/lifecycle.rs](integration/tests/lifecycle.rs) |
+| The Caatinga graph: dependencies, 14 wiring hooks, 40 smoke reads | 292 lines | [caatinga.config.ts](caatinga.config.ts) |
+| Testnet setup, lifecycle runs, upgrade demo, TTL renewal, `verify` | 1,009 lines | [scripts/](scripts/) |
+| Every testnet deploy and run: 30 contracts, 121 cited transactions | | [docs/](docs/), [caatinga.artifacts.json](caatinga.artifacts.json) |
+| Friction log, 9 items, and 3 pull requests to Caatinga | | [FRICTION-LOG.md](FRICTION-LOG.md) |
+
+| Imported, unchanged | Tests | Why reuse it |
+|---|---|---|
+| `token_sale`, `yield_distributor`, `maturity_settlement` | 284, all passing | the track is about composing contracts; these three already run on Stellar mainnet, so the new vault composes production code rather than mock-ups |
+
 ## Track rules and deliverables, one by one
 
 | The track asks for | Where it is |
