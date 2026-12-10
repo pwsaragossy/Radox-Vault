@@ -78,7 +78,8 @@ All on Stellar testnet, every step a signed transaction with its hash:
 - **Full cycle, offering A**: raise 10 USDC, release, two coupons, maturity,
   principal back, tokens burned, state Settled. [docs/testnet-run.md](docs/testnet-run.md)
 - **Default path, offering B**: release 9 of 10, no payment, default declared
-  after due + grace, the 1 USDC reserve paid 60/40, state Recovered. Same file.
+  after due + grace, the 1 USDC still in the vault paid 60/40, state Recovered. Same file.
+  The 1 USDC was left only because this run released 9 of 10; see the last row of Known limits.
 - **Upgrade and rollback, offering C**: v1 → v2 by `ctg upgrade`, `extend_grace`
   holds default back, back to v1 on-chain, which drops the extension.
   [docs/upgrade-run.md](docs/upgrade-run.md), terminal recording in
@@ -181,12 +182,13 @@ Found in an independent review. None is fixed in the recorded contracts.
 | Limit | Effect |
 |---|---|
 | A zero coupon is accepted by `configure`, but the distributor refuses a zero amount | no coupon can be paid, so no maturity; if the borrower repaid the principal there is no default either. Only an upgrade frees the money |
-| The coupon fee comes out of the vault balance | with no reserve, the fee eats into the principal: `mature` fails and default cannot be declared unless the borrower pays extra |
+| The coupon fee comes out of the vault balance | with no extra balance, the fee eats into the principal: `mature` fails and default cannot be declared unless the borrower pays extra |
 | The distributor takes at most 30 recipients and the vault pays a period in one call | an offering with more than 30 holders cannot pay a coupon (the error shows as `AlreadyConfigured`, the code of the distributor's `BatchTooLarge`) |
 | `mature` can send less than the vault holds | the rest stays in the vault: only an upgrade can move it after Matured, Settled or Recovered |
 | `mark_settled` needs a settlement balance of exactly zero | anyone can block it by sending 1 stroop, until the settlement admin withdraws it |
 | Only `disburse` leaves Funded | if the trustee never acts, investors have no refund |
 | Default looks only at what was paid in for that period | paying everything into period 0 still allows default on period 1 |
+| After a full release, a default finds the vault empty | what protects the holders is the loan's collateral, enforced off-chain. Its proceeds can be sent to the vault (a plain USDC transfer; `pay_in` needs the borrower), and `recover` then pays them out pro rata. This path is covered by the code, not by a testnet run |
 
 Also:
 
